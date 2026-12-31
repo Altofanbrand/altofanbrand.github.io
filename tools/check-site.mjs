@@ -531,6 +531,11 @@ async function checkFunctional(cdp, sessionId) {
     const welcome = await evaluate(cdp, sessionId,
       "(() => { const b = document.querySelector('#ta-panel .ta-msg-b'); return b ? b.textContent.trim().length : 0; })()");
     assert(g, "welcome message shows", welcome > 10, welcome + " chars");
+    const welcomeTxt = await evaluate(cdp, sessionId,
+      `(() => { const b = document.querySelector("#ta-panel .ta-msg-b"); return b ? b.textContent.trim() : ""; })()`);
+    assert(g, "the welcome asks one light taste question",
+      /الكلاسيك ولا الترندي/.test(welcomeTxt), welcomeTxt.slice(0, 120));
+
     const chipInfo = await evaluate(cdp, sessionId, `(() => {
       const chips = document.querySelectorAll("#ta-panel .ta-chips .ta-chip");
       return { count: chips.length, hasX: !!document.querySelector("#ta-panel .ta-chips .ta-chips-x") }; })()`);
@@ -566,6 +571,12 @@ async function checkFunctional(cdp, sessionId) {
       await sleep(950);
       return evaluate(cdp, sessionId, lastBot);
     };
+
+    const taste = await sayIt("بحب الكلاسيك");
+    assert(g, "a taste answer gets one recommendation",
+      /أنسبلك/.test(taste) && !/هبعته لصاحب البراند/.test(taste), taste.slice(0, 130));
+    assert(g, "the recommendation names one product only",
+      (/المحفظة/.test(taste) && !/حاملة الكروت أنسبلك/.test(taste)) || /حاملة الكروت/.test(taste), taste.slice(0, 130));
 
     if (page.name === "home") {
       const first = await sayIt("عايز أطلب");

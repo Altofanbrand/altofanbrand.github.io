@@ -465,7 +465,7 @@
       toggle: "EN",
       toggleLabel: "التبديل للإنجليزي",
       greetChip: "السلام عليكم",
-      welcome: "أهلًا بيك في الطوفان 👋 أنا مساعدك الصغير هنا. أقدر أجاوبك عن المحافظ وحاملة الكروت، وأقدر كمان أطلبلك اللي تحبه. قولّي بس.",
+      welcome: "أهلًا بيك في الطوفان 👋 أنا مساعدك هنا، هساعدك تختار الأنسب ليك. عشان أرشحلك على طول: بتحب الحاجات الكلاسيك ولا الترندي؟",
       askPending: "هبعته لصاحب البراند. وارد ياخد شوية لأنه مش دايمًا متاح، وأول ما يرد هتلاقي رده هنا في الشات. وفي الوقت ده أنا موجود لو حبيت تسأل عن أي حاجة تانية.",
       askDown: "مش عارف أوصل لصاحب البراند دلوقتي. جرّب تسألني تاني بعد شوية.",
       busy: "بعتلي أسئلة كتير في وقت قصير 🙏 خد نفسك شوية وجرب تاني بعد دقايق.",
@@ -486,7 +486,7 @@
       toggle: "عربي",
       toggleLabel: "Switch to Arabic",
       greetChip: "Hello",
-      welcome: "Welcome to Altofan 👋 I'm your little helper here. Ask me anything about the wallets and card holders, and I can place the order for you too. Just say the word.",
+      welcome: "Welcome to Altofan 👋 I'll help you pick the right one. So I can point you straight at it: do you lean classic or trendy?",
       askPending: "I'm passing it to the brand owner. It may take a little while, since he isn't always online. The moment he replies, you'll see it here. And in the meantime I'm still happy to help with anything else.",
       askDown: "I can't reach the brand owner right now. Try me again in a bit.",
       busy: "You have asked a lot in a short time. Take a breather and try me again in a few minutes.",
@@ -570,6 +570,22 @@
         text: pick(L,
           "سؤالك اللي قبله مكنتش أعرف أجاوبه من بيانات الموقع، فبعتّه لصاحب البراند نفسه عشان يرد عليك بالظبط. لو تحب أساعدك في حاجة تانية أنا موجود.",
           "I couldn't answer your last question from the site's information, so I passed it to the brand owner to answer properly. I'm still here if I can help with anything else."),
+        chips: chipsFor(pageProduct, L),
+        local: true
+      };
+    }
+
+    /* --- إجابة على سؤال الذوق: ترشيح واحد بسبب، على طول --- */
+    var taste = tasteAnswer(text);
+    if (taste) {
+      var tp2 = taste;
+      var why = tasteWhy(text, tp2, L);
+      return {
+        text: pick(L,
+          "يبقى " + tp2.short + " أنسبلك، " + why + " تحب أطلبها لك ولا أفتحلك صفحتها؟",
+          "Then the " + tp2.shortEn.toLowerCase() + " suits you best, " + why + " Shall I order it for you, or open its page?"),
+        actions: [{ label: pick(L, "اطلبها لي", "Order it for me"), act: "chatOrder", product: tp2.id }]
+          .concat([{ label: pick(L, "افتح الصفحة", "Open the page"), href: tp2.page }]),
         chips: chipsFor(pageProduct, L),
         local: true
       };
@@ -924,6 +940,34 @@
     "بطايق", "البطايق", "بطاقات", "حاملة الكروت", "حاملة كروت", "كارت هولدر", "كارد هولدر"];
   var WALLET_ALIASES = ["محفظة", "محفظه", "المحفظة", "المحفظه", "محافظ", "المحافظ", "wallet", "بورتفوي",
     "بورتفويه", "بورتفوليو", "كلاسيك", "classic", "بوك", "بورتفاي"];
+
+  /* ذوق الزبون من إجابته على سؤال الافتتاح: كلاسيك/ترندي/كروت بس/كروت وفلوس */
+  var TASTE_CARD = ["ترندي", "ترند", "مودرن", "خفيف", "خفيفه", "رفيع", "رفيعه", "كروت بس", "كروت فقط",
+    "بشيل كروت", "مش بشيل فلوس", "بسيط", "بسيطه", "جيب", "trendy", "light", "slim"];
+  var TASTE_WALLET = ["كلاسيك", "كلاسيكي", "انيق", "انيقه", "فلوس", "كروت وفلوس", "كروت و فلوس",
+    "شنطه", "فورمال", "رسمي", "classic", "elegant"];
+
+  function tasteAnswer(text) {
+    var t = norm(text);
+    if (t.split(" ").length > 6) return null;
+    var card = has(t, words(TASTE_CARD));
+    var wallet = has(t, words(TASTE_WALLET));
+    if (card && !wallet) return P_CARD;
+    if (wallet && !card) return P_WALLET;
+    return null;
+  }
+
+  function tasteWhy(text, p, L) {
+    var t = norm(text);
+    if (p === P_CARD) {
+      return pick(L,
+        "لأنك بتحب حاجة خفيفة وبتشيل كروت بس، وهي رفيعة وبتدخل في الجيب.",
+        "because you like something light for cards only, and it slips into a pocket.");
+    }
+    return pick(L,
+      "لأنك بتحب الكلاسيك وبتشيل كروت وفلوس مع بعض، وهي بتشيل الاتنين في حتة واحدة.",
+      "because you like classic and carry cards plus cash, and it holds both together.");
+  }
 
   function orderPickProduct(text) {
     var t = norm(text);
