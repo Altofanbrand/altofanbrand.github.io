@@ -768,6 +768,7 @@ const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBh
 <!-- عارض الصور: الضغط على صورة المنتج بيفتحها كاملة على الشاشة -->
 <div class="ta-lb" id="ta-lb" hidden>
   <button class="ta-lb-x" type="button" aria-label="اقفل الصورة">×</button>
+  <button class="ta-lb-z" type="button" aria-label="كبّر الصورة">+</button>
   <div class="ta-lb-scroll"><img id="ta-lb-img" alt=""></div>
   <p class="ta-lb-hint">اضغط مرتين للتكبير · اضغط بره الصورة للقفل</p>
 </div>
@@ -779,6 +780,8 @@ const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBh
   .ta-lb.ta-zoom .ta-lb-scroll{align-items:flex-start;justify-content:flex-start;touch-action:auto}
   .ta-lb.ta-zoom img{max-width:none;max-height:none;width:230vw;height:auto}
   .ta-lb-x{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));left:12px;z-index:2;width:46px;height:46px;border-radius:50%;border:1px solid rgba(201,164,92,.55);background:rgba(10,8,6,.75);color:#e8d3a0;font-size:26px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0 0 3px}
+  .ta-lb-z{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));right:12px;z-index:2;width:46px;height:46px;border-radius:50%;border:1px solid rgba(201,164,92,.55);background:rgba(10,8,6,.75);color:#e8d3a0;font-size:24px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0 0 2px}
+  .ta-lb.ta-zoom .ta-lb-z{background:rgba(201,164,92,.9);color:#14110e;border-color:rgba(201,164,92,.9)}
   .ta-lb-hint{position:absolute;left:0;right:0;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:2;margin:0;text-align:center;color:rgba(232,211,160,.7);font-size:.74rem;pointer-events:none}
   .ta-lb.ta-zoom .ta-lb-hint{display:none}
 </style>
@@ -845,10 +848,27 @@ const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBh
       if (e.target === lb || e.target === scroller) closeBox();
     }, false);
 
+    function toggleZoom() { lb.classList.toggle("ta-zoom"); }
+
+    var zoomBtn = lb.querySelector(".ta-lb-z");
+    if (zoomBtn) {
+      zoomBtn.addEventListener("click", function (e) { e.stopPropagation(); toggleZoom(); });
+    }
+
     document.addEventListener("dblclick", function (e) {
       if (lb.hidden) return;
       if (e.target !== lbImg && e.target !== scroller) return;
-      lb.classList.toggle("ta-zoom");
+      toggleZoom();
+    }, false);
+
+    /* double tap on phones (iOS Safari doesn't always fire dblclick) */
+    var lastTap = 0;
+    lb.addEventListener("touchend", function (e) {
+      var t = e.target;
+      if (t !== lbImg && t !== scroller) return;
+      var now = Date.now();
+      if (now - lastTap < 320) { toggleZoom(); lastTap = 0; }
+      else { lastTap = now; }
     }, false);
 
     document.addEventListener("keydown", function (e) {
