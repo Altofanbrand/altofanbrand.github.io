@@ -1441,10 +1441,9 @@
         };
       } else if (sameQuestion && turn.n >= 2) {
         out = {
-          text: pick(lang,
-            "هبعت سؤالك لصاحب البراند يرد عليك بنفسه، وأول ما يرد هتلاقيه هنا.",
-            "I'll pass your question to the brand owner — his reply will show up here."),
+          text: "",
           ask: true,
+          handoffOnly: true,
           chips: []
         };
       } else {
@@ -1506,7 +1505,7 @@
       function finishAsk(r) {
         var answer = r && r.answer;
         if (answer) { say(answer, null, chipsFor(currentPageProduct, currentLang)); return; }
-        var lead = (result && result.text ? result.text + "\n" : "");
+        var lead = (result && result.text && !result.handoffOnly) ? result.text + "\n" : "";
         say(lead + (r && r.pending ? T[currentLang].askPending : T[currentLang].askDown), null, []);
         if (r && r.pending && typeof r.wait === "function") {
           r.wait().then(function (ownerAnswer) {
