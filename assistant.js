@@ -315,7 +315,7 @@
       askOff: "خدمة الأسئلة لصاحب البراند لسه مش متوصلة، فمش هأقدر أوصل سؤالك دلوقتي.",
       err: "حصلت مشكلة صغيرة عندي. جرب تسأل بطريقة تانية.",
       caption: "خلينا أساعدك\nأقدر كمان أطلب مكانك لو تحب",
-      waMsg: "السلام عليكم، جاي من موقع الطوفان وعايز أسأل عن المحافظ",
+      waMsg: "عايز أعرف أسعار المحافظ وحاملة الكروت",
       waLabel: "واتساب الطوفان",
       captionClose: "إخفاء الرسالة"
     },
@@ -335,7 +335,7 @@
       askOff: "The question service to the brand owner isn't connected yet, so I can't pass your question on right now.",
       err: "Something went wrong on my side. Try rephrasing your question.",
       caption: "Need a hand?\nأقدر كمان أطلب مكانك لو تحب",
-      waMsg: "Hello, I am coming from the Altofan website and would like to ask about the wallets",
+      waMsg: "I'd like to know the prices of the wallets and card holders",
       waLabel: "Altofan on WhatsApp",
       captionClose: "Dismiss"
     }
@@ -1118,6 +1118,18 @@
     sendBtn.disabled = v;
   }
 
+  function waMsgFor(lang) {
+    var pid = detectPageProduct();
+    if (lang === "en") {
+      if (pid === "wallet") return "How much is this wallet?";
+      if (pid === "card") return "How much is this card holder?";
+      return "I'd like to know the prices of the wallets and card holders";
+    }
+    if (pid === "wallet") return "المحفظة دي سعرها كام؟";
+    if (pid === "card") return "حاملة الكروت دي سعرها كام؟";
+    return "عايز أعرف أسعار المحافظ وحاملة الكروت";
+  }
+
   function setLang(lang) {
     currentLang = lang === "en" ? "en" : "ar";
     var t = T[currentLang];
@@ -1138,7 +1150,7 @@
     }
     if (fab) fab.setAttribute("aria-label", open ? t.close : t.open);
     if (waBtn) {
-      waBtn.href = "https://wa.me/" + WA_NUMBER + "?text=" + encodeURIComponent(t.waMsg);
+      waBtn.href = "https://wa.me/" + WA_NUMBER + "?text=" + encodeURIComponent(waMsgFor(currentLang));
       waBtn.setAttribute("aria-label", t.waLabel);
       waBtn.setAttribute("title", t.waLabel);
     }
@@ -1367,7 +1379,7 @@
     });
 
     waBtn = el("a", "ta-wa");
-    waBtn.href = "https://wa.me/" + WA_NUMBER + "?text=" + encodeURIComponent(T.ar.waMsg);
+    waBtn.href = "https://wa.me/" + WA_NUMBER + "?text=" + encodeURIComponent(waMsgFor("ar"));
     waBtn.target = "_blank";
     waBtn.rel = "noopener";
     waBtn.setAttribute("aria-label", T.ar.waLabel);
