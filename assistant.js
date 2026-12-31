@@ -309,13 +309,13 @@
       toggle: "EN",
       toggleLabel: "التبديل للإنجليزي",
       greetChip: "السلام عليكم",
-      welcome: "أهلًا بيك في الطوفان. أنا مساعدك الصغير هنا — اسألني عن المحافظ وحاملة الكروت براحتك، ولو عايز واحدة، قولّي وأنا أطلبها لك.",
+      welcome: "أهلًا بيك في الطوفان 👋 أنا مساعدك الصغير هنا. أقدر أجاوبك عن المحافظ وحاملة الكروت، وأقدر كمان أطلبلك اللي تحبه. قولّي بس.",
       askMoment: "لحظة واحدة، السؤال ده مش عندي — هرجع لصاحب البراند وأرد عليك.",
       askPending: "سؤالك وصل لصاحب البراند، وأول ما يرد هتلاقيه هنا في الشات.",
       askDown: "مش عارف أوصل لصاحب البراند دلوقتي. جرّب تسألني تاني بعد شوية.",
       askOff: "خدمة الأسئلة لصاحب البراند لسه مش متوصلة، فمش هأقدر أوصل سؤالك دلوقتي.",
       err: "حصلت مشكلة صغيرة عندي. جرب تسأل بطريقة تانية.",
-      caption: "خلينا أساعدك\nأقدر كمان أطلب مكانك لو تحب",
+      caption: "خلينا أساعدك",
       waMsg: "عايز أعرف أسعار المحافظ وحاملة الكروت",
       waLabel: "واتساب الطوفان",
       captionClose: "إخفاء الرسالة"
@@ -330,13 +330,13 @@
       toggle: "عربي",
       toggleLabel: "Switch to Arabic",
       greetChip: "Hello",
-      welcome: "Welcome to Altofan. I'm your little helper here — ask me anything about the wallets and card holders, or say the word and I'll place the order for you.",
+      welcome: "Welcome to Altofan 👋 I'm your little helper here. Ask me anything about the wallets and card holders, and I can place the order for you too. Just say the word.",
       askMoment: "One moment — I don't have this one. Let me check with the brand owner and get back to you.",
       askPending: "Your question is with the brand owner. The moment he replies, it'll show up here.",
       askDown: "I can't reach the brand owner right now. Try me again in a bit.",
       askOff: "The question service to the brand owner isn't connected yet, so I can't pass your question on right now.",
       err: "Something went wrong on my side. Try rephrasing your question.",
-      caption: "Need a hand?\nI can place your order for you too.",
+      caption: "Need a hand?",
       waMsg: "I'd like to know the prices of the wallets and card holders",
       waLabel: "Altofan on WhatsApp",
       captionClose: "Dismiss"
@@ -973,14 +973,14 @@
     ".ta-avatar{flex:none;width:28px;height:28px;display:block}",
     ".ta-avatar svg{width:28px;height:28px;display:block}",
 
-    ".ta-caption{position:fixed;z-index:59;right:76px;top:calc(var(--ta-fab-top,88px) + 2px);bottom:auto;white-space:pre-line;",
-    "max-width:220px;display:flex;align-items:flex-start;gap:8px;padding:9px 10px 9px 12px;border-radius:14px;",
+    ".ta-caption{position:fixed;z-index:59;right:16px;top:var(--ta-cap-top,88px);bottom:auto;white-space:pre-line;",
+    "max-width:236px;display:flex;align-items:flex-start;gap:8px;padding:9px 10px 9px 12px;border-radius:14px;",
     "background:#1f1a15;border:1px solid rgba(201,164,92,.42);color:#f4eee3;font-family:inherit;font-size:.8rem;line-height:1.45;",
     "box-shadow:0 16px 34px -18px rgba(0,0,0,.9);opacity:0;transform:translateY(6px);pointer-events:none;",
     "transition:opacity .22s ease,transform .22s ease}",
     ".ta-caption.ta-caption-on{opacity:1;transform:none;pointer-events:auto}",
-    ".ta-caption:after{content:'';position:absolute;right:-6px;bottom:16px;width:11px;height:11px;background:#1f1a15;",
-    "border-top:1px solid rgba(201,164,92,.42);border-right:1px solid rgba(201,164,92,.42);transform:rotate(45deg)}",
+    ".ta-caption:after{content:'';position:absolute;right:20px;bottom:-6px;width:11px;height:11px;background:#1f1a15;",
+    "border-bottom:1px solid rgba(201,164,92,.42);border-right:1px solid rgba(201,164,92,.42);transform:rotate(45deg)}",
     ".ta-caption-txt{cursor:pointer}",
     ".ta-caption-x{flex:none;width:18px;height:18px;border-radius:6px;border:0;background:transparent;color:#a99a83;",
     "font-size:14px;line-height:1;cursor:pointer;padding:0;font-family:inherit}",
@@ -1180,6 +1180,7 @@
       var capTxt = caption.querySelector(".ta-caption-txt");
       var capX = caption.querySelector(".ta-caption-x");
       if (capTxt) capTxt.textContent = t.caption;
+      if (typeof placeFab === "function") setTimeout(placeFab, 0);
       if (capX) capX.setAttribute("aria-label", t.captionClose);
     }
     if (chipsRow && chipsRow.children.length) setChips(chipsFor(currentPageProduct, currentLang));
@@ -1312,14 +1313,18 @@
 
   function placeFab() {
     var bottom = 0;
-    var els = document.querySelectorAll(".site-head, .shipbar");
+    var els = document.querySelectorAll(".site-head, .shipbar, a.back");
     for (var i = 0; i < els.length; i++) {
       var e = els[i];
-      var b = (e.offsetTop || 0) + e.offsetHeight;
+      var r = e.getBoundingClientRect();
+      var b = r.bottom + (window.pageYOffset || 0);
       if (b > bottom) bottom = b;
     }
-    var top = Math.max(12, Math.round(bottom + 10));
-    document.documentElement.style.setProperty("--ta-fab-top", top + "px");
+    var capTop = Math.max(12, Math.round(bottom + 10));
+    var capH = caption ? caption.offsetHeight : 0;
+    var fabTop = Math.round(capTop + capH + 8);
+    document.documentElement.style.setProperty("--ta-cap-top", capTop + "px");
+    document.documentElement.style.setProperty("--ta-fab-top", fabTop + "px");
   }
 
   function build() {
