@@ -583,6 +583,36 @@ async function checkFunctional(cdp, sessionId) {
         /كام واحدة/.test(first), first.slice(0, 90));
     }
 
+    // ---- "show me the card holder": a navigation request, never a handoff ----
+    if (page.name === "wallet") {
+      // leave any half-finished order first, then test the navigation intents
+      const cancelled = await sayIt("إلغاء");
+      assert(g, "an abandoned order can be cancelled", !/كام واحدة/.test(cancelled), cancelled.slice(0, 80));
+      const showCard = await sayIt("تمم شوفي الكراته");
+      assert(g, "«شوفي الكراته» is served, not handed off",
+        !/هبعته لصاحب البراند/.test(showCard) && /حاملة الكروت/.test(showCard), showCard.slice(0, 100));
+      const cardLink = await evaluate(cdp, sessionId, `(() => {
+        const m = document.querySelectorAll("#ta-panel .ta-msg-b");
+        const b = m[m.length - 1];
+        const a = b ? b.querySelector("a") : null;
+        return a ? a.getAttribute("href") : ""; })()`);
+      assert(g, "«شوفي الكراته» links to the card holder page", /card-holder\.html/.test(cardLink), cardLink || "no link");
+
+      const showWallet = await sayIt("وريني المحفظة");
+      assert(g, "«وريني المحفظة» is served, not handed off",
+        !/هبعته لصاحب البراند/.test(showWallet) && /المحفظة/.test(showWallet), showWallet.slice(0, 100));
+
+      const showCard2 = await sayIt("عايز أشوف الحاملة");
+      assert(g, "«عايز أشوف الحاملة» is served, not handed off",
+        !/هبعته لصاحب البراند/.test(showCard2) && /حاملة الكروت/.test(showCard2), showCard2.slice(0, 100));
+
+      const meta = await sayIt("انا عايز افهم انت روحت لصاحب البراند ايه");
+      assert(g, "a question about the handoff is answered plainly",
+        /صاحب البراند/.test(meta) && !/أناقة في جيبك/.test(meta), meta.slice(0, 110));
+      assert(g, "the handoff explanation is not a brand blurb",
+        !/موديلين|شوف المحفظة الكلاسيك/.test(meta), meta.slice(0, 110));
+    }
+
     // a visitor who hits the rate limit must get a line about themselves, never a
     // false claim that the owner cannot be reached
     if (page.name === "wallet") {

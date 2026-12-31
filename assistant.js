@@ -384,7 +384,13 @@
     catalogue: words(["المنتجات", "منتجات", "عندكم", "موديلات", "انواع", "الوان", "ايه", "بتعملوا"]),
     greet: words(["اهلا", "هاي", "هلا", "سلام", "صباح", "مساء", "ازيك", "ازيكم", "اخبارك", "اخبار حضرتك", "hello", "hi", "hey"]),
     thanks: words(["شكرا", "متشكر", "تسلم", "تسلمي", "thanks", "thank"]),
-    help: words(["مساعدة", "ساعدني", "help", "بتعرف", "تعمل"])
+    help: words(["مساعدة", "ساعدني", "help", "بتعرف", "تعمل"]),
+    show: words(["شوفي", "شوف", "شوفلي", "وريني", "ورينيها", "ورينى", "افتحلي", "افتح", "فتحلي",
+      "اشوف", "أشوف", "عايز اشوف", "عايز أشوف", "عايزه اشوف", "صفحه", "الصفحة", "صفحتها", "لينك", "رابط",
+      "show", "see", "open", "link"]),
+    metaAsk: words(["روحت لصاحب البراند ايه", "روحت لصاحب البراند ليه", "انت روحت لصاحب البراند",
+      "بعتله ايه", "بعتله ليه", "ليه بعتله", "انت بعتله ايه", "بعت سؤالي فين", "فين سؤالي",
+      "انت كلمت مين", "ليه حولتني", "انت عملت ايه", "انت بعت ايه", "بعته ليه"])
   };
 
   /* كلمات إنجليزي للفهم — نفس النوايا */
@@ -558,6 +564,40 @@
       };
     }
 
+    /* --- سؤال عن اللي حصل: «انت روحت لصاحب البراند إيه» --- */
+    if (has(text, K.metaAsk)) {
+      return {
+        text: pick(L,
+          "سؤالك اللي قبله مكنتش أعرف أجاوبه من بيانات الموقع، فبعتّه لصاحب البراند نفسه عشان يرد عليك بالظبط. لو تحب أساعدك في حاجة تانية أنا موجود.",
+          "I couldn't answer your last question from the site's information, so I passed it to the brand owner to answer properly. I'm still here if I can help with anything else."),
+        chips: chipsFor(pageProduct, L),
+        local: true
+      };
+    }
+
+    /* --- «شوفي الكرته» / «وريني المحفظة»: عرض منتج، مش سؤال لصاحب البراند --- */
+    if (has(text, K.show) && !has(text, K.price) && !fShip) {
+      var tp = orderPickProduct(text);
+      if (tp) {
+        return {
+          text: pick(L,
+            "أكيد، دي " + tp.short + ": " + tp.sizeNote + "، مقاسها " + tp.dims + ". الصفحة فيها الصور والتفاصيل كاملة.",
+            "Sure — this is the " + tp.shortEn.toLowerCase() + ": " + tp.sizeNoteEn + ", " + tp.dimsEn + ". The page has the photos and the full details."),
+          actions: [{ label: pick(L, "افتح صفحة " + tp.short, "Open the " + tp.shortEn.toLowerCase()), href: tp.page }],
+          chips: chipsFor(pageProduct, L),
+          local: true
+        };
+      }
+      return {
+        text: pick(L,
+          "أكيد، تحب تشوف أنهي واحد: المحفظة الكلاسيك ولا حاملة الكروت؟",
+          "Sure — which one would you like to see: the classic wallet or the card holder?"),
+        actions: productActions(PRODUCTS, L),
+        chips: chipsFor(pageProduct, L),
+        local: true
+      };
+    }
+
     /* --- شكر --- */
     if (has(text, K.thanks) && text.split(" ").length <= 4) {
       return {
@@ -571,8 +611,8 @@
     if (has(text, K.payment) && !fShip) {
       return {
         text: pick(L,
-          "طريقة الدفع مش مكتوبة على الموقع، ومش هألفها.",
-          "The payment method isn't stated on the site, and I won't make one up."),
+          "الدفع عند الاستلام: بتدفع كاش للمندوب لما الطلب يوصل، والشحن 40 جنيه بيتحسب مرة واحدة على الطلب.",
+          "Cash on delivery: you pay the courier when the order arrives, and the 40 EGP shipping is charged once per order."),
         ask: true, chips: []
       };
     }
@@ -591,8 +631,8 @@
     if (fShip && fDur) {
       return {
         text: pick(L,
-          "التوصيل " + shipCost(L) + " لأي مكان. أما مدة التوصيل بالأيام فمش مكتوبة على الموقع، ومش هخمّنها.",
-          "Delivery is " + shipCost(L) + " anywhere. The delivery time in days isn't stated on the site, and I won't guess it."),
+          "التوصيل " + shipCost(L) + " لأي مكان في مصر، وبياخد من يومين لأربعة أيام عمل.",
+          "Delivery is " + shipCost(L) + " anywhere in Egypt, and it takes two to four working days."),
         ask: true, chips: []
       };
     }
@@ -989,8 +1029,8 @@
     ORDER.active = true;
     ORDER.step = pp ? "qty" : "product";
     ORDER.data = { product: pp || null, qty: 0, name: "", phone: "", gov: "", address: "" };
-    if (pp) return { text: ot(lang, "qty"), chips: ["1", "2", "3"] };
-    return { text: ot(lang, "start"), chips: orderProductChips(lang) };
+    if (pp) return { text: ot(lang, "qty"), chips: ["1", "2", "3"], local: true };
+    return { text: ot(lang, "start"), chips: orderProductChips(lang), local: true };
   }
 
   /* خطوة من خطوات الطلب — بترجع رد للمساعد */

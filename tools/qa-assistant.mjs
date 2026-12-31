@@ -58,10 +58,14 @@ const CASES = [
   { c: "order", q: "لو عايز اكتب اسمي على المحفظة؟", want: "", lang: "ar" },
   { c: "order", q: "ممكن اجي اشوفها قبل ما اشتري؟", want: "", lang: "ar" },
   // --- typos, franco ---
-  { c: "alias", q: "الكرته بكام؟", want: "220", lang: "ar" },
+  { c: "alias", q: "الكرته بكام؟", want: "220", lang: "ar", product: "card", page: "/card-holder.html" },
   { c: "alias", q: "عايز الكارت هولدر", want: "", lang: "ar" },
   { c: "alias", q: "بورتفوي جلد بكام؟", want: "380", lang: "ar" },
-  { c: "alias", q: "الكرته مقاسها كام؟", want: "10", lang: "ar" },
+  { c: "scope", q: "الكرته مقاسها كام؟", want: "10", lang: "ar", product: "card", page: "/card-holder.html" },
+  { c: "scope", q: "مقاس الحاملة كام؟", want: "10", lang: "ar", product: "card", page: "/card-holder.html" },
+  { c: "scope", q: "المحفظة مقاسها كام؟", want: "11", lang: "ar", product: "wallet", page: "/wallet.html" },
+  { c: "scope", q: "ومقاس الكرته والمحفظة مع بعض؟", want: "", lang: "ar", product: "card", page: "/card-holder.html" },
+  { c: "scope", q: "عايز أعرف مقاس المحفظة وأنا في صفحة الحاملة", want: "11", lang: "ar", product: "card", page: "/card-holder.html" },
   { c: "typo", q: "bekam el ma7faza?", want: "380", lang: "ar" },
   { c: "typo", q: "el se3r kam", want: "380", lang: "ar" },
   { c: "typo", q: "bakam el wallet", want: "380", lang: "ar" },
@@ -70,6 +74,11 @@ const CASES = [
   // --- greetings, bare acks, rude, off topic ---
   { c: "chat", q: "السلام عليكم", want: "", lang: "ar" },
   { c: "chat", q: "صباح الخير", want: "", lang: "ar" },
+  { c: "tone", q: "مش عارف أختار", want: "", lang: "ar" },
+  { c: "tone", q: "تنصحني بإيه؟", want: "", lang: "ar" },
+  { c: "tone", q: "محتار بين المحفظة وحاملة الكروت", want: "", lang: "ar" },
+  { c: "tone", q: "شكرا", want: "", lang: "ar" },
+  { c: "tone", q: "تمام", want: "", lang: "ar" },
   { c: "chat", q: "تمام", want: "", lang: "ar" },
   { c: "chat", q: "شكرا", want: "", lang: "ar" },
   { c: "chat", q: "انتو نصبين ولا ايه", want: "", lang: "ar" },
@@ -86,12 +95,12 @@ const CASES = [
 
 const AR = /[\u0600-\u06FF]/;
 
-async function ask(q) {
+async function ask(q, it) {
   const started = Date.now();
   const res = await fetch(WORKER + "/chat", {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-Test-Key": TESTKEY },
-    body: JSON.stringify({ messages: [{ role: "user", content: q }], page: "/wallet.html", product: "wallet" })
+    body: JSON.stringify({ messages: [{ role: "user", content: q }], page: it.page || "/wallet.html", product: it.product || "wallet" })
   });
   let j = {};
   try { j = await res.json(); } catch { j = { raw: "unparseable" }; }
@@ -104,7 +113,7 @@ async function worker() {
   while (queue.length) {
     const item = queue.shift();
     let r;
-    try { r = await ask(item.q); } catch (e) { r = { error: String(e.message || e) }; }
+    try { r = await ask(item.q, item); } catch (e) { r = { error: String(e.message || e) }; }
     results.push({ ...item, ...r });
     process.stderr.write(".");
   }
