@@ -150,6 +150,7 @@
       var a = d && (typeof d.answer === "string" ? d.answer : "");
       a = a ? a.trim() : "";
       if (a) return { answer: a };
+      if (d && d.limited) return { limited: true };
       if (d && d.handoff && d.id) {
         pendingAdd(d.id, question);
         return { pending: true, wait: function () { return waitForAnswer(d.id); } };
@@ -461,6 +462,7 @@
       welcome: "أهلًا بيك في الطوفان 👋 أنا مساعدك الصغير هنا. أقدر أجاوبك عن المحافظ وحاملة الكروت، وأقدر كمان أطلبلك اللي تحبه. قولّي بس.",
       askPending: "هبعته لصاحب البراند. وارد ياخد شوية لأنه مش دايمًا متاح، وأول ما يرد هتلاقي رده هنا في الشات. وفي الوقت ده أنا موجود لو حبيت تسأل عن أي حاجة تانية.",
       askDown: "مش عارف أوصل لصاحب البراند دلوقتي. جرّب تسألني تاني بعد شوية.",
+      busy: "بعتلي أسئلة كتير في وقت قصير 🙏 خد نفسك شوية وجرب تاني بعد دقايق.",
       askOff: "خدمة الأسئلة لصاحب البراند لسه مش متوصلة، فمش هأقدر أوصل سؤالك دلوقتي.",
       err: "حصلت مشكلة صغيرة عندي. جرب تسأل بطريقة تانية.",
       caption: "خلينا أساعدك",
@@ -481,6 +483,7 @@
       welcome: "Welcome to Altofan 👋 I'm your little helper here. Ask me anything about the wallets and card holders, and I can place the order for you too. Just say the word.",
       askPending: "I'm passing it to the brand owner. It may take a little while, since he isn't always online. The moment he replies, you'll see it here. And in the meantime I'm still happy to help with anything else.",
       askDown: "I can't reach the brand owner right now. Try me again in a bit.",
+      busy: "You have asked a lot in a short time. Take a breather and try me again in a few minutes.",
       askOff: "The question service to the brand owner isn't connected yet, so I can't pass your question on right now.",
       err: "Something went wrong on my side. Try rephrasing your question.",
       caption: "Need a hand?",
@@ -1627,6 +1630,11 @@
               "If that's not what you're asking, put it another way and I'll answer.");
           }
           say(shown, null, chipsFor(currentPageProduct, currentLang));
+          return;
+        }
+        if (ai && ai.limited) {
+          /* كتير في وقت قصير: كلام لطيف عن الزبون نفسه، ومن غير أي ادعاء عن صاحب البراند */
+          say(T[currentLang].busy, null, chipsFor(currentPageProduct, currentLang));
           return;
         }
         if (ai && ai.pending) { finishAsk(ai); return; }
