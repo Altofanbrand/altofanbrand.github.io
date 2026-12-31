@@ -310,6 +310,16 @@
       <!-- 6) الوصف -->
       <p class="desc">محفظة كلاسيك من الجلد الطبيعي، 5 جيوب: أربعة للكروت وفتحة شفافة للـ ID، وجيب للأوراق النقدية. حجمها مناسب للجيب، والجلد بيكسب لون أحلى مع الاستخدام.</p>
 
+      <!-- 7ب) المقاسات -->
+      <div class="block">
+        <h2 class="block-title">المقاسات</h2>
+        <dl class="specs">
+          <div><dt>الطول</dt><dd>11 سم</dd></div>
+          <div><dt>العرض</dt><dd>8 سم</dd></div>
+          <div><dt>السمك</dt><dd>2 سم</dd></div>
+        </dl>
+      </div>
+
       <!-- 8) المواد -->
       <div class="block">
         <h2 class="block-title">المواد والتفاصيل</h2>
@@ -763,7 +773,7 @@ const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBh
 })();
 </script>
 
-<script src="assistant.js?v=20261231g" defer></script>
+<script src="assistant.js?v=20261231h" defer></script>
 
 <!-- عارض الصور: الضغط على صورة المنتج بيفتحها كاملة على الشاشة -->
 <div class="ta-lb" id="ta-lb" hidden>
@@ -875,6 +885,42 @@ const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBh
       if (e.key === "Escape" && !lb.hidden) closeBox();
     });
   })();
+</script>
+<script type="application/json" id="ta-facts">
+{
+ "brand": "الطوفان",
+ "tagline": "أناقة في جيبك، بروح مصرية",
+ "shipping": "التوصيل 40 جنيه لأي مكان في مصر، وبتتحسب مرة واحدة على الطلب",
+ "warranty": "6 شهور ضمان",
+ "exchange": "الاستبدال خلال 10 أيام من الاستلام",
+ "order": "الطلب من فورم صفحة المنتج (الاسم، الموبايل، المحافظة، العنوان)، أو من الشات: الزبون يقول «أطلبها لي»",
+ "contact": "واتساب: 01017886489 (الرقم في آخر الصفحة)",
+ "sizes_source": "المقاسات مأخوذة من صفحات المنتج نفسها",
+ "products": [
+  {
+   "id": "wallet",
+   "name": "محفظة جلد طبيعي (كلاسيك)",
+   "model": "كلاسيك",
+   "price": 380,
+   "color": "أسمر",
+   "dimensions": {
+    "الطول": "11 سم",
+    "العرض": "8 سم",
+    "السمك": "2 سم"
+   },
+   "spec": {
+    "نوع الجلد": "جلد طبيعي",
+    "الخياطة": "خياطة ظاهرة على الأطراف",
+    "الإغلاق": "بدون إغلاق — فتح بسيط",
+    "الجيوب": "5 جيوب: 4 للكروت + فتحة شفافة للـ ID",
+    "جيب الفلوس": "جيب للأوراق النقدية"
+   },
+   "note": "حجمها مناسب للجيب",
+   "desc": "محفظة كلاسيك من الجلد الطبيعي، 5 جيوب: أربعة للكروت وفتحة شفافة للـ ID، وجيب للأوراق النقدية. حجمها مناسب للجيب، والجلد بيكسب لون أحلى مع الاستخدام.",
+   "url": "https://altofanbrand.github.io/wallet.html"
+  }
+ ]
+}
 </script>
 </body>
 </html>

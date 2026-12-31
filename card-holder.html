@@ -310,6 +310,16 @@
       <!-- 6) الوصف -->
       <p class="desc">حاملة كروت من الجلد الطبيعي بـ 6 جيوب (3 على كل ناحية) وجيب أوسط للفلوس والأوراق. رفيعة وبتدخل في جيب البنطلون، والخياطة على الأطراف بتخليها تفضل ماسكة شكلها.</p>
 
+      <!-- 7ب) المقاسات -->
+      <div class="block">
+        <h2 class="block-title">المقاسات</h2>
+        <dl class="specs">
+          <div><dt>الطول</dt><dd>10 سم</dd></div>
+          <div><dt>العرض</dt><dd>8 سم</dd></div>
+          <div><dt>السمك</dt><dd>0.5 سم</dd></div>
+        </dl>
+      </div>
+
       <!-- 8) المواد -->
       <div class="block">
         <h2 class="block-title">المواد والتفاصيل</h2>
@@ -763,7 +773,7 @@ const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBh
 })();
 </script>
 
-<script src="assistant.js?v=20261231g" defer></script>
+<script src="assistant.js?v=20261231h" defer></script>
 
 <!-- عارض الصور: الضغط على صورة المنتج بيفتحها كاملة على الشاشة -->
 <div class="ta-lb" id="ta-lb" hidden>
@@ -875,6 +885,42 @@ const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBh
       if (e.key === "Escape" && !lb.hidden) closeBox();
     });
   })();
+</script>
+<script type="application/json" id="ta-facts">
+{
+ "brand": "الطوفان",
+ "tagline": "أناقة في جيبك، بروح مصرية",
+ "shipping": "التوصيل 40 جنيه لأي مكان في مصر، وبتتحسب مرة واحدة على الطلب",
+ "warranty": "6 شهور ضمان",
+ "exchange": "الاستبدال خلال 10 أيام من الاستلام",
+ "order": "الطلب من فورم صفحة المنتج (الاسم، الموبايل، المحافظة، العنوان)، أو من الشات: الزبون يقول «أطلبها لي»",
+ "contact": "واتساب: 01017886489 (الرقم في آخر الصفحة)",
+ "sizes_source": "المقاسات مأخوذة من صفحات المنتج نفسها",
+ "products": [
+  {
+   "id": "card",
+   "name": "حاملة كروت جلد طبيعي",
+   "model": "كارد هولدر",
+   "price": 220,
+   "color": "أسمر",
+   "dimensions": {
+    "الطول": "10 سم",
+    "العرض": "8 سم",
+    "السمك": "0.5 سم"
+   },
+   "spec": {
+    "نوع الجلد": "جلد طبيعي",
+    "الخياطة": "خياطة ظاهرة على الأطراف",
+    "الإغلاق": "بدون إغلاق — فتح مباشر",
+    "الجيوب": "6 جيوب للكروت (3 على كل ناحية)",
+    "جيب الفلوس": "جيب أوسط للفلوس والأوراق"
+   },
+   "note": "رفيعة وبتدخل في جيب البنطلون",
+   "desc": "حاملة كروت من الجلد الطبيعي بـ 6 جيوب (3 على كل ناحية) وجيب أوسط للفلوس والأوراق. رفيعة وبتدخل في جيب البنطلون، والخياطة على الأطراف بتخليها تفضل ماسكة شكلها.",
+   "url": "https://altofanbrand.github.io/card-holder.html"
+  }
+ ]
+}
 </script>
 </body>
 </html>
