@@ -156,7 +156,7 @@ class CDP {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const captured = { order: [], supabase: [], chat: 0 };
+const captured = { order: [], supabase: [], chat: 0, mode: "" };
 
 async function launch() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ta-check-"));
@@ -233,6 +233,7 @@ async function launch() {
       return finish(200, { ok: true });
     }
     captured.chat++;
+    if (captured.mode === "limited") return finish(200, { answer: null, limited: true });
     return finish(200, { answer: LONG_AR });
   });
   await cdp.send("Fetch.enable", {
@@ -555,6 +556,25 @@ async function checkFunctional(cdp, sessionId) {
       return { ph, back: document.getElementById("ta-input").placeholder }; })()`);
     assert(g, "AR/EN toggle switches the input", /Type your question/.test(toggled.ph || ""),
       JSON.stringify(toggled));
+
+    // a visitor who hits the rate limit must get a line about themselves, never a
+    // false claim that the owner cannot be reached
+    if (page.name === "wallet") {
+      captured.mode = "limited";
+      await evaluate(cdp, sessionId, `(() => {
+        const i = document.getElementById('ta-input');
+        i.value = 'سؤال كتير';
+        i.form.requestSubmit();
+        return true; })()`);
+      await waitFor(cdp, sessionId, "!document.querySelector('.ta-typing')", 8000);
+      await sleep(250);
+      const lastB = await evaluate(cdp, sessionId, `(() => {
+        const m = document.querySelectorAll("#ta-panel .ta-msg-b");
+        return m.length ? m[m.length - 1].textContent.trim() : ""; })()`);
+      captured.mode = "";
+      assert(g, "rate-limited visitor gets the soft line", /أسئلة كتير/.test(lastB), lastB.slice(0, 90));
+      assert(g, "rate limit never blames the owner", !/مش عارف أوصل/.test(lastB), lastB.slice(0, 90));
+    }
 
     // --- order form: Supabase insert + worker notification ---
     const hasForm = await evaluate(cdp, sessionId, "!!document.getElementById('order-form')");
