@@ -98,6 +98,7 @@
 
   var ASK_TIMEOUT_MS = 15000;        /* POST timeout - keep as is */
   var ASK_ANSWER_ENDPOINT = "https://altofan-assistant.altofanbrand.workers.dev/answer";
+  var CHAT_ENDPOINT = "https://altofan-assistant.altofanbrand.workers.dev/chat";
   var ASK_POLL_EVERY_MS = 2500;      /* how often we ask for the owner's answer */
   var ASK_POLL_FOR_MS = 600000;      /* how long we keep waiting while the page is open (10 minutes) */
   var PENDING_KEY = "ta_pending_asks";   /* أسئلة مستنية رد صاحب البراند، بتفضل محفوظة حتى لو الصفحة اتقفلت */
@@ -108,6 +109,51 @@
 
   /* هل آخر سؤال وصل فعلاً للخدمة؟ (لو لأ، بنقول للزبون إننا مش عارفين نوصّله) */
   var lastAskDelivered = false;
+
+  /* ====== المساعد الذكي: الوركر بينادي الموديل، والمفتاح مش هنا ====== */
+  function chatHistory() {
+    var out = [];
+    for (var i = 0; i < history.length; i++) {
+      var m = history[i];
+      if (!m || !m.t) continue;
+      out.push({ role: m.r === "u" ? "user" : "assistant", content: String(m.t).slice(0, 600) });
+    }
+    return out.slice(-8);
+  }
+
+  /* بيرجع {answer} أو {pending, wait} أو null لو الخدمة مش متاحة */
+  function smartAnswer(question) {
+    var url = String(CHAT_ENDPOINT || "").trim();
+    if (!url) return Promise.resolve(null);
+    var ctrl = (typeof AbortController !== "undefined") ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) { } }, 12000) : null;
+    return fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        messages: chatHistory(),
+        page: location.pathname,
+        product: currentPageProduct || ""
+      }),
+      signal: ctrl ? ctrl.signal : undefined
+    }).then(function (res) {
+      if (timer) { clearTimeout(timer); timer = null; }
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      return res.json();
+    }).then(function (d) {
+      var a = d && (typeof d.answer === "string" ? d.answer : "");
+      a = a ? a.trim() : "";
+      if (a) return { answer: a };
+      if (d && d.handoff && d.id) {
+        pendingAdd(d.id, question);
+        return { pending: true, wait: function () { return waitForAnswer(d.id); } };
+      }
+      return null;
+    }).catch(function () {
+      if (timer) { clearTimeout(timer); timer = null; }
+      return null;
+    });
+  }
 
   /* ====== أسئلة مستنية رد صاحب البراند (بتفضل بعد قفل الصفحة) ====== */
   function pendingList() {
@@ -497,7 +543,8 @@
         text: pick(L,
           "أهلًا بيك. قولّي عايز تعرف إيه عن المحافظ، أو تحب أطلبها لك على طول؟",
           "Hi there. What would you like to know about the wallets — or shall I get your order started?"),
-        chips: chipsFor(pageProduct, L)
+        chips: chipsFor(pageProduct, L),
+        local: true
       };
     }
 
@@ -505,7 +552,8 @@
     if (has(text, K.thanks) && text.split(" ").length <= 4) {
       return {
         text: pick(L, "العفو. أنا هنا لو عايز أي حاجة تانية.", "Any time. I'm right here if you need anything else."),
-        chips: chipsFor(pageProduct, L)
+        chips: chipsFor(pageProduct, L),
+        local: true
       };
     }
 
@@ -723,7 +771,8 @@
     if (isJustAck(text)) {
       return {
         text: ackLine(L),
-        chips: chipsFor(pageProduct, L)
+        chips: chipsFor(pageProduct, L),
+        local: true
       };
     }
 
@@ -1439,75 +1488,95 @@
 
     setTimeout(function () {
       typing.remove();
-      var askConfigured = !!(result.ask && String(ASK_OWNER_ENDPOINT || "").trim());
-      if (result.ask && askConfigured) {
-        /* مسار "مش عندي": مفيش كلام اعتذار قبل ما نعرف الرد.
-           لو الخدمة عندها إجابة جاهزة، بنرد بيها على طول. */
+      var ownerConfigured = !!String(ASK_OWNER_ENDPOINT || "").trim();
+
+      function say(txt, actions, chips) {
+        var b = addBubble("b", txt);
+        addActions(b, actions);
+        history.push({ r: "b", t: txt });
+        saveHistory();
+        setChips(chips || chipsFor(currentPageProduct, currentLang));
+        setBusy(false);
+        try { input.focus({ preventScroll: true }); } catch (e) { }
+        return b;
+      }
+
+      /* رد صاحب البراند وصل، أو لسه مستني */
+      function finishAsk(r) {
+        var answer = r && r.answer;
+        if (answer) { say(answer, null, chipsFor(currentPageProduct, currentLang)); return; }
+        var lead = (result && result.text ? result.text + "\n" : "");
+        say(lead + (r && r.pending ? T[currentLang].askPending : T[currentLang].askDown), null, []);
+        if (r && r.pending && typeof r.wait === "function") {
+          r.wait().then(function (ownerAnswer) {
+            if (!ownerAnswer) return;
+            addBubble("b", ownerAnswer);
+            history.push({ r: "b", t: ownerAnswer });
+            saveHistory();
+            scrollDown();
+          });
+        }
+      }
+
+      function handToOwner() {
+        if (!ownerConfigured) {
+          say(result.text + "\n" + T[currentLang].askOff, result.actions, result.chips);
+          return;
+        }
         var thinking0 = el("div", "ta-msg ta-msg-b ta-typing", "<i></i><i></i><i></i>");
         msgs.appendChild(thinking0);
         scrollDown();
-        askOwner(text).then(function (r) {
-          thinking0.remove();
-          var learned = r && r.answer;
-          if (learned) {
-            addBubble("b", learned);
-            history.push({ r: "b", t: learned });
+        askOwner(text).then(function (r) { thinking0.remove(); finishAsk(r); });
+      }
+
+      /* الرد المحلي: للطلب، وللمجاملة، ولو الموديل وقع */
+      function renderLocal() {
+        var res = result;
+        if (res.ask) res.text += "\n" + T[currentLang].askOff;
+        var b = addBubble("b", res.text);
+        addActions(b, res.actions);
+        history.push({ r: "b", t: res.text });
+        saveHistory();
+        setChips(res.chips || chipsFor(currentPageProduct, currentLang));
+
+        if (res.submit) {
+          submitOrder(currentLang).then(function (r) {
+            var msg;
+            if (r.ok && r.notifyOk) msg = r.id ? ot(currentLang, "ok")(r.id) : ot(currentLang, "okNoId");
+            else if (r.ok) msg = ot(currentLang, "notifyFail")(r.id);
+            else msg = ot(currentLang, r.ambiguous ? "ambiguous" : "failed");
+            orderReset();
+            addBubble("b", msg);
+            history.push({ r: "b", t: msg });
             saveHistory();
-            setChips([]);
+            setChips(chipsFor(currentPageProduct, currentLang));
             setBusy(false);
             try { input.focus({ preventScroll: true }); } catch (e) { }
-            return;
-          }
-          var line = result.text + "\n" + (r && r.pending ? T[currentLang].askPending : T[currentLang].askDown);
-          addBubble("b", line);
-          history.push({ r: "b", t: line });
-          saveHistory();
-          setChips([]);
-          setBusy(false);
-          try { input.focus({ preventScroll: true }); } catch (e) { }
-          if (r && r.pending && typeof r.wait === "function") {
-            r.wait().then(function (ownerAnswer) {
-              if (!ownerAnswer) return;
-              addBubble("b", ownerAnswer);
-              history.push({ r: "b", t: ownerAnswer });
-              saveHistory();
-              scrollDown();
-            });
-          }
-        });
-        return;
-      }
-      if (result.ask) {
-        result.text += "\n" + T[currentLang].askOff;
-      }
-      var b = addBubble("b", result.text);
-      addActions(b, result.actions);
-      history.push({ r: "b", t: result.text });
-      saveHistory();
-      setChips(result.chips || chipsFor(currentPageProduct, currentLang));
+          });
+          return;
+        }
 
-      if (result.submit) {
-        submitOrder(currentLang).then(function (r) {
-          var msg;
-          if (r.ok && r.notifyOk) msg = r.id ? ot(currentLang, "ok")(r.id) : ot(currentLang, "okNoId");
-          else if (r.ok) msg = ot(currentLang, "notifyFail")(r.id);
-          else msg = ot(currentLang, r.ambiguous ? "ambiguous" : "failed");
-          orderReset();
-          addBubble("b", msg);
-          history.push({ r: "b", t: msg });
-          saveHistory();
-          setChips(chipsFor(currentPageProduct, currentLang));
-          setBusy(false);
-          try { input.focus({ preventScroll: true }); } catch (e) { }
-        });
-        return;
-      }
-
-      if (!askConfigured) {
         setBusy(false);
         try { input.focus({ preventScroll: true }); } catch (e) { }
-        return;
       }
+
+      /* 1) مسار الطلب منظّم ومحلي */
+      if (ORDER.active) { renderLocal(); return; }
+
+      /* 2) مجاملة/تحية/تأكيد: رد فوري من غير موديل */
+      if (result && result.local) { renderLocal(); return; }
+
+      /* 3) أي سؤال تاني: الموديل هو اللي بيرد، ومقيّد ببيانات المتجر */
+      smartAnswer(text).then(function (ai) {
+        if (ai && ai.answer) {
+          say(ai.answer, null, chipsFor(currentPageProduct, currentLang));
+          return;
+        }
+        if (ai && ai.pending) { finishAsk(ai); return; }
+        /* الموديل مش متاح دلوقتي: الرد المحلي، ولو مش عارف نبعته لصاحب البراند */
+        if (result && result.ask) { handToOwner(); return; }
+        renderLocal();
+      });
 
     }, 320 + Math.min(400, result.text.length * 4));
   }
