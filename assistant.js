@@ -93,10 +93,13 @@
    *  لو سايبه فاضي (""): المساعد بيقول للزبون إن الخدمة لسه مش متوصلة،
    *  ومش بيوعد برد. مفيش أي مفتاح سري هنا — الرابط بس.
    * ===================================================================== */
-  var ASK_OWNER_ENDPOINT = "";
+  var ASK_OWNER_ENDPOINT = "https://altofan-assistant.altofanbrand.workers.dev/ask";
   /* ===================================================================== */
 
-  var ASK_TIMEOUT_MS = 15000;
+  var ASK_TIMEOUT_MS = 15000;        /* POST timeout - keep as is */
+  var ASK_ANSWER_ENDPOINT = "https://altofan-assistant.altofanbrand.workers.dev/answer";
+  var ASK_POLL_EVERY_MS = 2500;      /* how often we ask for the owner's answer */
+  var ASK_POLL_FOR_MS = 90000;       /* how long we keep waiting (90 seconds) */
 
   /* هل آخر سؤال وصل فعلاً للخدمة؟ (لو لأ، بنقول للزبون إننا مش عارفين نوصّله) */
   var lastAskDelivered = false;
@@ -113,34 +116,53 @@
         product: currentPageProduct || "",
         at: new Date().toISOString()
       });
-      var ctrl = null;
-      var timer = null;
-      function done(value) {
-        if (timer) { clearTimeout(timer); timer = null; }
-        resolve(value);
-      }
-      try {
-        if (typeof AbortController !== "undefined") {
-          ctrl = new AbortController();
-          timer = setTimeout(function () { try { ctrl.abort(); } catch (e) { } }, ASK_TIMEOUT_MS);
-        }
-        fetch(url, {
+
+      function postQuestion() {
+        var ctrl = (typeof AbortController !== "undefined") ? new AbortController() : null;
+        var timer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) { } }, ASK_TIMEOUT_MS) : null;
+        return fetch(url, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: payload,
           signal: ctrl ? ctrl.signal : undefined
         }).then(function (res) {
+          if (timer) { clearTimeout(timer); timer = null; }
           if (!res.ok) throw new Error("HTTP " + res.status);
           return res.json();
-        }).then(function (data) {
-          lastAskDelivered = true;
-          var a = data && (typeof data.answer === "string" ? data.answer : (data.answer && data.answer.text));
-          a = typeof a === "string" ? a.trim() : "";
-          done(a || null);
-        }).catch(function () { done(null); });
-      } catch (e) {
-        done(null);
+        });
       }
+
+      /* بنسأل الخدمة كل شوية لحد ما صاحب البراند يرد (أو الوقت يخلص) */
+      function waitForAnswer(id) {
+        var deadline = Date.now() + ASK_POLL_FOR_MS;
+        return new Promise(function (done) {
+          (function tick() {
+            if (Date.now() > deadline) { done(null); return; }
+            setTimeout(function () {
+              fetch(ASK_ANSWER_ENDPOINT + "?id=" + encodeURIComponent(id), { cache: "no-store" })
+                .then(function (r) { return r.json(); })
+                .then(function (d) {
+                  var a = d && (typeof d.answer === "string" ? d.answer : (d.answer && d.answer.text));
+                  a = typeof a === "string" ? a.trim() : "";
+                  if (a) { done(a); } else { tick(); }
+                })
+                .catch(function () { tick(); });
+            }, ASK_POLL_EVERY_MS);
+          })();
+        });
+      }
+
+      postQuestion().then(function (data) {
+        lastAskDelivered = true;
+        var a = data && (typeof data.answer === "string" ? data.answer : (data.answer && data.answer.text));
+        a = typeof a === "string" ? a.trim() : "";
+        if (a) { resolve(a); return; }        /* إجابة محفوظة من قبل */
+        if (data && data.id) {                /* سؤال جديد - نستنى رد صاحب البراند */
+          waitForAnswer(data.id).then(resolve);
+          return;
+        }
+        resolve(null);
+      }).catch(function () { resolve(null); });
     });
   }
 
@@ -288,7 +310,9 @@
       askPending: "سؤالك وصل لصاحب البراند، وهيرد عليك هنا في الشات أول ما يشوفه.",
       askDown: "مش عارف أوصل سؤالك لصاحب البراند دلوقتي. جرّب تسأل تاني بعد شوية.",
       askOff: "خدمة الأسئلة لصاحب البراند لسه مش متوصلة، فمش هأقدر أوصل سؤالك دلوقتي.",
-      err: "حصلت مشكلة صغيرة عندي. جرب تسأل بطريقة تانية."
+      err: "حصلت مشكلة صغيرة عندي. جرب تسأل بطريقة تانية.",
+      caption: "خلينا أساعدك",
+      captionClose: "إخفاء الرسالة"
     },
     en: {
       title: "Altofan Assistant",
@@ -304,7 +328,9 @@
       askPending: "Your question reached the brand owner. He'll reply here as soon as he sees it.",
       askDown: "I can't reach the brand owner right now. Try again in a little while.",
       askOff: "The question service to the brand owner isn't connected yet, so I can't pass your question on right now.",
-      err: "Something went wrong on my side. Try rephrasing your question."
+      err: "Something went wrong on my side. Try rephrasing your question.",
+      caption: "Need a hand?",
+      captionClose: "Dismiss"
     }
   };
 
@@ -616,14 +642,14 @@
 
   var CSS = [
     ".ta-fab{position:fixed;z-index:60;right:16px;bottom:calc(18px + env(safe-area-inset-bottom));",
-    "width:58px;height:58px;border-radius:50%;border:1px solid rgba(231,207,157,.55);cursor:pointer;",
-    "background:linear-gradient(180deg,#e2c485,#c39c52);color:#1a1208;display:flex;align-items:center;justify-content:center;",
-    "box-shadow:0 16px 34px -14px rgba(0,0,0,.85),0 0 0 6px rgba(201,164,92,.07);",
+    "width:48px;height:48px;border-radius:50%;border:1px solid rgba(231,207,157,.45);cursor:pointer;",
+    "background:radial-gradient(circle at 50% 42%,#1c1714 0%,#100d0b 78%);color:#1a1208;display:flex;align-items:center;justify-content:center;",
+    "box-shadow:0 14px 30px -14px rgba(0,0,0,.9),0 0 0 5px rgba(201,164,92,.09);",
     "transition:transform .18s ease,box-shadow .18s ease;font-family:inherit;padding:0;margin:0}",
     ".ta-fab:hover{transform:translateY(-2px);box-shadow:0 20px 40px -14px rgba(0,0,0,.9),0 0 0 8px rgba(201,164,92,.10)}",
     ".ta-fab:active{transform:translateY(0)}",
-    ".ta-fab svg{width:26px;height:26px;display:block}",
-    ".ta-fab .ta-fab-close{display:none;font-size:26px;line-height:1;font-weight:600;margin-top:-2px}",
+    ".ta-fab svg{width:45px;height:45px;display:block}",
+    ".ta-fab .ta-fab-close{display:none;font-size:26px;line-height:1;font-weight:600;margin-top:-2px;color:#e7cf9d}",
     ".ta-fab[aria-expanded='true'] .ta-fab-chat{display:none}",
     ".ta-fab[aria-expanded='true'] .ta-fab-close{display:block}",
     "body.ta-has-bar .ta-fab{bottom:calc(92px + env(safe-area-inset-bottom))}",
@@ -649,7 +675,22 @@
     ".ta-close{flex:none;width:32px;height:32px;border-radius:10px;border:1px solid rgba(201,164,92,.3);",
     "background:transparent;color:#e7cf9d;font-size:20px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}",
     ".ta-close:hover{background:rgba(201,164,92,.12)}",
-    ".ta-dot{flex:none;width:9px;height:9px;border-radius:50%;background:#7ec98a;box-shadow:0 0 0 3px rgba(126,201,138,.16)}",
+    ".ta-avatar{flex:none;width:28px;height:28px;display:block}",
+    ".ta-avatar svg{width:28px;height:28px;display:block}",
+
+    ".ta-caption{position:fixed;z-index:59;right:16px;bottom:calc(76px + env(safe-area-inset-bottom));",
+    "max-width:200px;display:flex;align-items:flex-start;gap:8px;padding:9px 10px 9px 12px;border-radius:14px;",
+    "background:#1f1a15;border:1px solid rgba(201,164,92,.42);color:#f4eee3;font-family:inherit;font-size:.8rem;line-height:1.45;",
+    "box-shadow:0 16px 34px -18px rgba(0,0,0,.9);opacity:0;transform:translateY(6px);pointer-events:none;",
+    "transition:opacity .22s ease,transform .22s ease}",
+    ".ta-caption.ta-caption-on{opacity:1;transform:none;pointer-events:auto}",
+    ".ta-caption:after{content:'';position:absolute;right:20px;bottom:-7px;width:12px;height:12px;background:#1f1a15;",
+    "border-right:1px solid rgba(201,164,92,.42);border-bottom:1px solid rgba(201,164,92,.42);transform:rotate(45deg)}",
+    ".ta-caption-txt{cursor:pointer}",
+    ".ta-caption-x{flex:none;width:18px;height:18px;border-radius:6px;border:0;background:transparent;color:#a99a83;",
+    "font-size:14px;line-height:1;cursor:pointer;padding:0;font-family:inherit}",
+    ".ta-caption-x:hover{background:rgba(201,164,92,.14);color:#e7cf9d}",
+    "body.ta-has-bar .ta-caption{bottom:calc(150px + env(safe-area-inset-bottom))}",
 
     ".ta-msgs{flex:1;overflow-y:auto;padding:14px 12px 6px;display:flex;flex-direction:column;gap:10px;",
     "-webkit-overflow-scrolling:touch;scrollbar-width:thin}",
@@ -686,7 +727,8 @@
     ".ta-send:disabled{opacity:.55;cursor:default}",
     ".ta-send svg{width:19px;height:19px;transform:scaleX(-1)}",
 
-    "@media (min-width:900px){body.ta-has-bar .ta-fab{bottom:calc(18px + env(safe-area-inset-bottom))}",
+    "@media (min-width:900px){body.ta-has-bar .ta-caption{bottom:calc(76px + env(safe-area-inset-bottom))}",
+    "body.ta-has-bar .ta-fab{bottom:calc(18px + env(safe-area-inset-bottom))}",
     "body.ta-has-bar .ta-panel{bottom:calc(88px + env(safe-area-inset-bottom));height:min(548px,calc(100vh - 200px))}}",
     "@media (max-width:420px){.ta-panel{right:12px;left:12px;width:auto}}",
     "@media (prefers-reduced-motion:reduce){.ta-panel{transition:none}.ta-typing i{animation:none}}"
@@ -699,7 +741,8 @@
     return n;
   }
 
-  var fab, panel, msgs, chipsRow, input, sendBtn, titleEl, subEl, toggleBtn;
+  var fab, panel, msgs, chipsRow, input, sendBtn, titleEl, subEl, toggleBtn, caption;
+  var CAPTION_KEY = "ta_caption_dismissed_v1";
   var open = false;
   var busy = false;
   var currentLang = "ar";
@@ -806,6 +849,12 @@
       toggleBtn.setAttribute("aria-label", t.toggleLabel);
     }
     if (fab) fab.setAttribute("aria-label", open ? t.close : t.open);
+    if (caption) {
+      var capTxt = caption.querySelector(".ta-caption-txt");
+      var capX = caption.querySelector(".ta-caption-x");
+      if (capTxt) capTxt.textContent = t.caption;
+      if (capX) capX.setAttribute("aria-label", t.captionClose);
+    }
     if (chipsRow && chipsRow.children.length) setChips(chipsFor(currentPageProduct, currentLang));
   }
 
@@ -869,6 +918,25 @@
     }, 320 + Math.min(400, result.text.length * 4));
   }
 
+  function captionDismissed() {
+    try { return localStorage.getItem(CAPTION_KEY) === "1"; } catch (e) { return false; }
+  }
+
+  function hideCaption(remember) {
+    if (!caption) return;
+    caption.classList.remove("ta-caption-on");
+    if (remember) {
+      try { localStorage.setItem(CAPTION_KEY, "1"); } catch (e) { }
+    }
+  }
+
+  function scheduleCaption() {
+    if (!caption || captionDismissed()) return;
+    setTimeout(function () {
+      if (!open && !captionDismissed()) caption.classList.add("ta-caption-on");
+    }, 3500);
+  }
+
   function openPanel() {
     open = true;
     panel.classList.add("ta-open");
@@ -909,11 +977,7 @@
     fab.setAttribute("aria-expanded", "false");
     fab.setAttribute("aria-label", "مساعد الطوفان");
     fab.innerHTML =
-      '<svg class="ta-fab-chat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-      '<path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.4 8.9 8.9 0 0 1-3.9-.9L3 21l1.9-5.1a8.3 8.3 0 0 1-.9-3.9A8.4 8.4 0 0 1 12.5 3a8.4 8.4 0 0 1 8.5 8.5z"/>' +
-      '<circle cx="8.6" cy="11.6" r="1" fill="currentColor" stroke="none"/>' +
-      '<circle cx="12.5" cy="11.6" r="1" fill="currentColor" stroke="none"/>' +
-      '<circle cx="16.4" cy="11.6" r="1" fill="currentColor" stroke="none"/></svg>' +
+      '<span class="ta-fab-chat ta-fab-face">' + MASCOT + '</span>' +
       '<span class="ta-fab-close" aria-hidden="true">×</span>';
 
     panel = el("div", "ta-panel");
@@ -940,7 +1004,7 @@
     close.type = "button";
     close.setAttribute("aria-label", "إغلاق المساعد");
     close.addEventListener("click", closePanel);
-    head.appendChild(el("span", "ta-dot"));
+    head.appendChild(el("span", "ta-avatar", MASCOT));
     head.appendChild(headTxt);
     head.appendChild(toggleBtn);
     head.appendChild(close);
@@ -968,19 +1032,35 @@
       send(input.value);
     });
 
+    caption = el("div", "ta-caption");
+    caption.setAttribute("role", "status");
+    var capTxt = el("span", "ta-caption-txt", T.ar.caption);
+    var capX = el("button", "ta-caption-x", "×");
+    capX.type = "button";
+    capX.setAttribute("aria-label", T.ar.captionClose);
+    caption.appendChild(capTxt);
+    caption.appendChild(capX);
+    capTxt.addEventListener("click", function () { hideCaption(true); openPanel(); });
+    capX.addEventListener("click", function (ev) { ev.stopPropagation(); hideCaption(true); });
+
     panel.appendChild(head);
     panel.appendChild(msgs);
     panel.appendChild(chipsRow);
     panel.appendChild(form);
 
-    fab.addEventListener("click", function () { if (open) closePanel(); else openPanel(); });
+    fab.addEventListener("click", function () {
+      hideCaption(false);
+      if (open) closePanel(); else openPanel();
+    });
     document.addEventListener("keydown", function (e) {
       if (e.key === "Escape" && open) closePanel();
     });
 
     document.body.appendChild(fab);
+    document.body.appendChild(caption);
     document.body.appendChild(panel);
     setChips(chipsFor(currentPageProduct, currentLang));
+    scheduleCaption();
   }
 
   currentPageProduct = detectPageProduct();
