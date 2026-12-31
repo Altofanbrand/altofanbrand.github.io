@@ -312,8 +312,7 @@
       toggleLabel: "التبديل للإنجليزي",
       greetChip: "السلام عليكم",
       welcome: "أهلًا بيك في الطوفان 👋 أنا مساعدك الصغير هنا. أقدر أجاوبك عن المحافظ وحاملة الكروت، وأقدر كمان أطلبلك اللي تحبه. قولّي بس.",
-      askMoment: "لحظة واحدة، السؤال ده مش عندي — هرجع لصاحب البراند وأرد عليك.",
-      askPending: "سؤالك وصل لصاحب البراند، وأول ما يرد هتلاقيه هنا في الشات.",
+      askPending: "هبعته لصاحب البراند. وارد ياخد شوية لأنه مش دايمًا متاح، وأول ما يرد هتلاقي رده هنا في الشات. وفي الوقت ده أنا موجود لو حبيت تسأل عن أي حاجة تانية.",
       askDown: "مش عارف أوصل لصاحب البراند دلوقتي. جرّب تسألني تاني بعد شوية.",
       askOff: "خدمة الأسئلة لصاحب البراند لسه مش متوصلة، فمش هأقدر أوصل سؤالك دلوقتي.",
       err: "حصلت مشكلة صغيرة عندي. جرب تسأل بطريقة تانية.",
@@ -333,8 +332,7 @@
       toggleLabel: "Switch to Arabic",
       greetChip: "Hello",
       welcome: "Welcome to Altofan 👋 I'm your little helper here. Ask me anything about the wallets and card holders, and I can place the order for you too. Just say the word.",
-      askMoment: "One moment — I don't have this one. Let me check with the brand owner and get back to you.",
-      askPending: "Your question is with the brand owner. The moment he replies, it'll show up here.",
+      askPending: "I'm passing it to the brand owner. It may take a little while, since he isn't always online. The moment he replies, you'll see it here. And in the meantime I'm still happy to help with anything else.",
       askDown: "I can't reach the brand owner right now. Try me again in a bit.",
       askOff: "The question service to the brand owner isn't connected yet, so I can't pass your question on right now.",
       err: "Something went wrong on my side. Try rephrasing your question.",
@@ -629,8 +627,8 @@
     /* --- مفيش إجابة في بيانات الموقع: نسأل صاحب البراند --- */
     return {
       text: pick(L,
-        "السؤال ده مش عندي للأسف. سيبني أسأل صاحب البراند وأرجعلك بالإجابة.",
-        "I don't have that one, sorry. Let me ask the brand owner and come back to you."),
+        "السؤال ده مش عندي للأسف.",
+        "I don't have that one, sorry."),
       ask: true,
       chips: []
     };
