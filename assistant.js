@@ -1049,6 +1049,7 @@
     ".ta-fab:hover{transform:translateY(-2px);box-shadow:0 20px 40px -14px rgba(0,0,0,.9),0 0 0 8px rgba(201,164,92,.10)}",
     ".ta-fab:active{transform:translateY(0)}",
     ".ta-fab svg{width:45px;height:45px;display:block}",
+    ".ta-fab.ta-unread::after{content:'';position:absolute;top:5px;right:5px;width:13px;height:13px;border-radius:50%;background:#e0b64a;box-shadow:0 0 0 3px rgba(224,182,74,.22)}",
     ".ta-fab .ta-fab-close{display:none;font-size:26px;line-height:1;font-weight:600;margin-top:-2px;color:#e7cf9d}",
     ".ta-fab[aria-expanded='true'] .ta-fab-chat{display:none}",
     ".ta-fab[aria-expanded='true'] .ta-fab-close{display:block}",
@@ -1391,6 +1392,33 @@
     }, 320 + Math.min(400, result.text.length * 4));
   }
 
+  /* نقطة على زرار المساعد لما رد صاحب البراند يوصل والبانل مقفول */
+  function markUnread(on) {
+    if (!fab) return;
+    if (on) fab.classList.add("ta-unread");
+    else fab.classList.remove("ta-unread");
+  }
+
+  /* أسئلة قديمة مستنية رد: بنشوفها أول ما الصفحة تفتح، وكل شوية وهي مفتوحة */
+  function resumePending() {
+    var list = pendingList();
+    if (!list.length) return;
+    list.forEach(function (p) {
+      fetchOwnerAnswer(p.id).then(function (a) {
+        if (!a) return;
+        pendingDrop(p.id);
+        var line = pick(currentLang,
+          "وصل رد صاحب البراند على سؤالك:\n" + a,
+          "The brand owner replied to your question:\n" + a);
+        addBubble("b", line);
+        history.push({ r: "b", t: line });
+        saveHistory();
+        if (!open) markUnread(true);
+        scrollDown();
+      });
+    });
+  }
+
   function captionDismissed() {
     try { return localStorage.getItem(CAPTION_KEY) === "1"; } catch (e) { return false; }
   }
@@ -1412,6 +1440,7 @@
 
   function openPanel() {
     open = true;
+    markUnread(false);
     panel.classList.add("ta-open");
     panel.removeAttribute("aria-hidden");
     fab.setAttribute("aria-expanded", "true");
@@ -1566,6 +1595,10 @@
     document.body.appendChild(panel);
     setChips(chipsFor(currentPageProduct, currentLang));
     placeFab();
+    resumePending();
+    setInterval(function () {
+      if (!document.hidden) resumePending();
+    }, 60000);
     var rt = null;
     window.addEventListener("resize", function () {
       if (rt) clearTimeout(rt);
