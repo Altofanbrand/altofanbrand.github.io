@@ -725,6 +725,7 @@
 
   function addBubble(role, text) {
     var b = el("div", "ta-msg " + (role === "u" ? "ta-msg-u" : "ta-msg-b"));
+    b.setAttribute("dir", "auto");
     b.textContent = text;
     msgs.appendChild(b);
     scrollDown();
