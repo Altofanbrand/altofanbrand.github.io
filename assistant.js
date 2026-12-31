@@ -1415,6 +1415,7 @@
 
   /* ===== حارس التكرار: نفس السؤال مرتين ورا بعض مينفعش ياخد نفس الرد مرتين ===== */
   var turn = { q: "", n: 0, lastBot: "" };
+  var aiTurn = { text: "", n: 0 };
 
   function deLoop(text, result, lang) {
     var t = norm(text);
@@ -1569,7 +1570,21 @@
       /* 3) أي سؤال تاني: الموديل هو اللي بيرد، ومقيّد ببيانات المتجر */
       smartAnswer(text).then(function (ai) {
         if (ai && ai.answer) {
-          say(ai.answer, null, chipsFor(currentPageProduct, currentLang));
+          /* نفس الرد مرتين ورا بعض = لوب. المرة الأولى نوضّح، والتانية نحول لصاحب البراند */
+          if (ai.answer === aiTurn.text) {
+            aiTurn.n += 1;
+          } else {
+            aiTurn.text = ai.answer;
+            aiTurn.n = 0;
+          }
+          if (aiTurn.n >= 2) { handToOwner(); return; }
+          var shown = ai.answer;
+          if (aiTurn.n === 1) {
+            shown += "\n" + pick(currentLang,
+              "لو ده مش اللي بتسأل عنه، قولّي بصيغة تانية وأنا أجاوبك.",
+              "If that's not what you're asking, put it another way and I'll answer.");
+          }
+          say(shown, null, chipsFor(currentPageProduct, currentLang));
           return;
         }
         if (ai && ai.pending) { finishAsk(ai); return; }
