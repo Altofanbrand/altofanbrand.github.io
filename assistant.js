@@ -314,7 +314,9 @@
       askDown: "مش عارف أوصل سؤالك لصاحب البراند دلوقتي. جرّب تسأل تاني بعد شوية.",
       askOff: "خدمة الأسئلة لصاحب البراند لسه مش متوصلة، فمش هأقدر أوصل سؤالك دلوقتي.",
       err: "حصلت مشكلة صغيرة عندي. جرب تسأل بطريقة تانية.",
-      caption: "خلينا أساعدك",
+      caption: "خلينا أساعدك\nأقدر كمان أطلب مكانك لو تحب",
+      waMsg: "السلام عليكم، جاي من موقع الطوفان وعايز أسأل عن المحافظ",
+      waLabel: "واتساب الطوفان",
       captionClose: "إخفاء الرسالة"
     },
     en: {
@@ -332,7 +334,9 @@
       askDown: "I can't reach the brand owner right now. Try again in a little while.",
       askOff: "The question service to the brand owner isn't connected yet, so I can't pass your question on right now.",
       err: "Something went wrong on my side. Try rephrasing your question.",
-      caption: "Need a hand?",
+      caption: "Need a hand?\nأقدر كمان أطلب مكانك لو تحب",
+      waMsg: "Hello, I am coming from the Altofan website and would like to ask about the wallets",
+      waLabel: "Altofan on WhatsApp",
       captionClose: "Dismiss"
     }
   };
@@ -525,15 +529,9 @@
       return { text: bt, ask: true, chips: [] };
     }
 
-    /* --- الطلب --- */
+    /* --- الطلب: بنبدأ الطلب في الشات --- */
     if (has(text, K.order)) {
-      return {
-        text: pick(L,
-          "الطلب من الموقع نفسه: املا الفورم بالاسم، رقم التليفون، المحافظة/المنطقة، العنوان بالتفصيل، والكمية. الإجمالي بيظهر لوحده (سعر المنتج + " + shipCost(L) + " توصيل)، وبعدها اضغط «أرسل الطلب».",
-          "Ordering is on the site itself: fill in the form with your name, phone, governorate/area, full address and quantity. The total appears on its own (product price + " + shipCost(L) + " delivery), then tap «Send order»."),
-        actions: orderActions(products, L),
-        chips: pick(L, ["الشحن بكام؟", "الضمان والاستبدال؟"], ["Shipping cost?", "Warranty & exchange?"])
-      };
+      return startOrderFlow(L);
     }
 
     /* --- السعر --- */
@@ -632,6 +630,283 @@
     };
   }
 
+  /* ===================== 3ب) الطلب في الشات ===================== */
+
+  /* نفس مشروع Supabase ونفس الجدول اللي الفورم بيستخدمه.
+     الـ key ده هو نفسه الـ publishable/anon key اللي موجود في الصفحة أصلاً
+     (مصمم إنه يبان؛ الحماية من Row Level Security). */
+  var ORDER_API = {
+    url: "https://mbqwnwosbppzqbhbxucl.supabase.co/rest/v1/orders",
+    key: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1icXdud29zYnBwenFiaGJ4dWNsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgxNTEwMDksImV4cCI6MjExMzcyNzAwOX0.WJbL2MmMoLwELNSQYw78VBVkZC6TsXlmuzZjstCOL_8",
+    notify: "https://altofan-assistant.altofanbrand.workers.dev/order"
+  };
+
+  var ORDER = { active: false, step: "", data: null };
+
+  var ORDER_TXT = {
+    ar: {
+      start: "أقدر أطلب لك من هنا في الشات، خطوة بخطوة. تحب نبدأ بأنهي منتج؟",
+      pick: "تحب نبدأ بأنهي منتج؟",
+      qty: "الكمية كام؟",
+      name: "اسمك إيه؟",
+      phone: "رقم الموبايل؟ (مصري: 010 أو 011 أو 012 أو 015 و11 رقم)",
+      phoneBad: "الرقم مش مظبوط. لازم موبايل مصري: يبدأ بـ 010 أو 011 أو 012 أو 015 ويكون 11 رقم.",
+      gov: "المحافظة / المنطقة؟",
+      address: "العنوان بالتفصيل: الشارع ورقم العمارة.",
+      summary: "راجع طلبك:",
+      askConfirm: "أأكد الطلب وأبعته؟",
+      yes: "أيوه، أكد الطلب",
+      no: "لأ، إلغاء",
+      needYesNo: "قولي «أيوه» تأكد الطلب، أو «لأ» تلغيه.",
+      cancelled: "تمام، مفيش طلب اتسجل. تقدر تطلبه في أي وقت من الفورم.",
+      sending: "بأكد الطلب…",
+      ok: function (id) { return "تم، طلبك اتسجل. رقم الطلب #" + id + ". هنكلمك على " + ORDER.data.phone + " نأكد التوصيل."; },
+      okNoId: "تم، طلبك اتسجل. هنكلمك على " + (ORDER.data && ORDER.data.phone ? ORDER.data.phone : "رقمك") + " نأكد التوصيل.",
+      notifyFail: function (id) { return "طلبك اتسجل" + (id ? " برقم #" + id : "") + "، بس تنبيه المحل مأوصلش. متبعتش الطلب تاني — أحنا هنراجعه ونكلمك."; },
+      failed: "السيرفر رفض الطلب، فمفيش حاجة اتسجلت. جرب تاني، أو اطلب من الفورم.",
+      ambiguous: "مش متأكد إن الطلب وصل. متبعتش تاني — هنراجع ونكلمك على رقمك.",
+      item: "المنتج",
+      qtyL: "الكمية",
+      total: "الإجمالي",
+      nameL: "الاسم",
+      phoneL: "الموبايل",
+      govL: "المحافظة / المنطقة",
+      addressL: "العنوان",
+      formChip: "لأ، الفورم"
+    },
+    en: {
+      start: "I can take your order right here in the chat, step by step. Which one would you like?",
+      pick: "Which one would you like?",
+      qty: "How many?",
+      name: "What's your name?",
+      phone: "Your mobile number? (Egyptian mobile: 010, 011, 012 or 015 and 11 digits)",
+      phoneBad: "That number doesn't look right. It has to be an Egyptian mobile: 010, 011, 012 or 015, 11 digits in total.",
+      gov: "Which governorate / area?",
+      address: "The full address: street and building number.",
+      summary: "Please check your order:",
+      askConfirm: "Shall I place it?",
+      yes: "Yes, place the order",
+      no: "No, cancel",
+      needYesNo: "Say “yes” to place the order, or “no” to cancel.",
+      cancelled: "No problem, nothing was placed. You can order from the form any time.",
+      sending: "Placing your order…",
+      ok: function (id) { return "Done, your order is placed. Order number #" + id + ". We'll call you on " + ORDER.data.phone + " to confirm delivery."; },
+      okNoId: "Done, your order is placed. We'll call you to confirm delivery.",
+      notifyFail: function (id) { return "Your order is saved" + (id ? " (#" + id + ")" : "") + ", but the shop's alert didn't go through. Don't send it again — we'll check it and call you."; },
+      failed: "The server rejected the order, so nothing was placed. Try again, or use the form.",
+      ambiguous: "I'm not sure the order got through. Don't send it again — we'll check and call you.",
+      item: "Item",
+      qtyL: "Quantity",
+      total: "Total",
+      nameL: "Name",
+      phoneL: "Phone",
+      govL: "Governorate / area",
+      addressL: "Address",
+      formChip: "No, use the form"
+    }
+  };
+
+  function ot(lang, key) { return ORDER_TXT[lang === "en" ? "en" : "ar"][key]; }
+
+  function orderReset() { ORDER.active = false; ORDER.step = ""; ORDER.data = null; }
+
+  function orderPickProduct(text) {
+    var t = norm(text);
+    if (has(t, words(["محفظة", "محافظ", "المحفظة", "wallet", "كلاسيك", "classic"]))) return P_WALLET;
+    if (has(t, words(["حاملة", "كروت", "كارت", "كارد", "holder", "الكروت", "بطايق"]))) return P_CARD;
+    return null;
+  }
+
+  function orderQty(text) {
+    var q = quantities(text);
+    if (q) return q;
+    var t = norm(text);
+    var map = { "واحد": 1, "واحدة": 1, "اتنين": 2, "اثنين": 2, "تلاتة": 3, "ثلاثة": 3, "اربعة": 4, "خمسة": 5 };
+    var toks = t.split(" ");
+    for (var i = 0; i < toks.length; i++) if (map[toks[i]]) return map[toks[i]];
+    return 0;
+  }
+
+  function orderPhone(raw) {
+    var s = String(raw || "").replace(/[^\d+]/g, "");
+    if (s.indexOf("+20") === 0) s = "0" + s.slice(3);
+    else if (s.indexOf("0020") === 0) s = "0" + s.slice(4);
+    else if (s.length === 12 && s.indexOf("20") === 0) s = "0" + s.slice(2);
+    return s;
+  }
+
+  function orderYes(text) {
+    var t = norm(text);
+    return has(t, words(["ايوه", "ايوة", "نعم", "تمام", "اكد", "ماشي", "يلا", "yes", "yep", "ok", "okay", "confirm", "sure", "place"]));
+  }
+
+  function orderNo(text) {
+    var t = norm(text);
+    return has(t, words(["لا", "لأ", "لاء", "الغاء", "بلاش", "no", "cancel", "stop", "form", "فورم"]));
+  }
+
+  function orderProductChips(lang) {
+    return [
+      pick(lang, P_WALLET.short + " " + moneyIn(lang, P_WALLET.price), pShort(P_WALLET, lang) + " " + moneyIn(lang, P_WALLET.price)),
+      pick(lang, P_CARD.short + " " + moneyIn(lang, P_CARD.price), pShort(P_CARD, lang) + " " + moneyIn(lang, P_CARD.price)),
+      ot(lang, "formChip")
+    ];
+  }
+
+  function orderSummary(lang) {
+    var d = ORDER.data;
+    var sub = d.product.price * d.qty;
+    var total = sub + SHOP.shipping;
+    var lines = [
+      ot(lang, "summary"),
+      ot(lang, "item") + ": " + pName(d.product, lang) + " × " + d.qty,
+      ot(lang, "total") + ": " + moneyIn(lang, sub) + " + " + moneyIn(lang, SHOP.shipping) + " " + pick(lang, "توصيل", "delivery") + " = " + moneyIn(lang, total),
+      ot(lang, "nameL") + ": " + d.name,
+      ot(lang, "phoneL") + ": " + d.phone,
+      ot(lang, "govL") + ": " + d.gov,
+      ot(lang, "addressL") + ": " + d.address,
+      "",
+      ot(lang, "askConfirm")
+    ];
+    return lines.join("\n");
+  }
+
+  function startOrderFlow(lang) {
+    ORDER.active = true;
+    ORDER.step = "product";
+    ORDER.data = { product: null, qty: 0, name: "", phone: "", gov: "", address: "" };
+    return { text: ot(lang, "start"), chips: orderProductChips(lang) };
+  }
+
+  /* خطوة من خطوات الطلب — بترجع رد للمساعد */
+  function orderFlow(text, lang) {
+    var t = norm(text);
+
+    if (orderNo(t) && ORDER.step !== "confirm") {
+      orderReset();
+      return { text: ot(lang, "cancelled"), actions: orderActions(PRODUCTS, lang), chips: chipsFor(currentPageProduct, lang) };
+    }
+
+    if (ORDER.step === "product") {
+      var p = orderPickProduct(text);
+      if (!p) return { text: ot(lang, "pick"), chips: orderProductChips(lang) };
+      ORDER.data.product = p;
+      ORDER.step = "qty";
+      return { text: ot(lang, "qty"), chips: ["1", "2", "3"] };
+    }
+
+    if (ORDER.step === "qty") {
+      var q = orderQty(text);
+      if (!q) return { text: ot(lang, "qty"), chips: ["1", "2", "3"] };
+      ORDER.data.qty = q;
+      ORDER.step = "name";
+      return { text: ot(lang, "name"), chips: [] };
+    }
+
+    if (ORDER.step === "name") {
+      var nm = String(text || "").trim().replace(/\s+/g, " ");
+      if (nm.length < 2) return { text: ot(lang, "name"), chips: [] };
+      ORDER.data.name = nm;
+      ORDER.step = "phone";
+      return { text: ot(lang, "phone"), chips: [] };
+    }
+
+    if (ORDER.step === "phone") {
+      var ph = orderPhone(text);
+      if (!/^01[0125][0-9]{8}$/.test(ph)) return { text: ot(lang, "phoneBad"), chips: [] };
+      ORDER.data.phone = ph;
+      ORDER.step = "gov";
+      return { text: ot(lang, "gov"), chips: [] };
+    }
+
+    if (ORDER.step === "gov") {
+      var gv = String(text || "").trim().replace(/\s+/g, " ");
+      if (gv.length < 2) return { text: ot(lang, "gov"), chips: [] };
+      ORDER.data.gov = gv;
+      ORDER.step = "address";
+      return { text: ot(lang, "address"), chips: [] };
+    }
+
+    if (ORDER.step === "address") {
+      var ad = String(text || "").trim().replace(/\s+/g, " ");
+      if (ad.length < 6) return { text: ot(lang, "address"), chips: [] };
+      ORDER.data.address = ad;
+      ORDER.step = "confirm";
+      return { text: orderSummary(lang), chips: [ot(lang, "yes"), ot(lang, "no")] };
+    }
+
+    if (ORDER.step === "confirm") {
+      if (orderYes(text)) {
+        return { text: ot(lang, "sending"), submit: true, chips: [] };
+      }
+      if (orderNo(text)) {
+        orderReset();
+        return { text: ot(lang, "cancelled"), actions: orderActions(PRODUCTS, lang), chips: chipsFor(currentPageProduct, lang) };
+      }
+      return { text: ot(lang, "needYesNo"), chips: [ot(lang, "yes"), ot(lang, "no")] };
+    }
+
+    orderReset();
+    return { text: ot(lang, "cancelled"), chips: chipsFor(currentPageProduct, lang) };
+  }
+
+  /* الإرسال: نفس جدول الفورم، مرة واحدة، وبيرجع {ok, id, notifyOk, ambiguous} */
+  function submitOrder(lang) {
+    var d = ORDER.data;
+    var body = {
+      name: d.name,
+      phone: d.phone,
+      governorate: d.gov,
+      address: d.address,
+      product: d.product.name,
+      quantity: d.qty
+    };
+    var total = d.product.price * d.qty + SHOP.shipping;
+
+    return fetch(ORDER_API.url, {
+      method: "POST",
+      headers: {
+        "apikey": ORDER_API.key,
+        "Authorization": "Bearer " + ORDER_API.key,
+        "Content-Type": "application/json",
+        "Prefer": "return=representation"
+      },
+      body: JSON.stringify(body)
+    }).then(function (res) {
+      if (!res.ok) {
+        return res.text().then(function () {
+          return { ok: false, ambiguous: false, id: null, notifyOk: false };
+        });
+      }
+      return res.json().then(function (rows) { return rows; }, function () { return null; }).then(function (rows) {
+        var row = rows && rows.length ? rows[0] : null;
+        var id = row && row.id != null ? String(row.id) : null;
+        return fetch(ORDER_API.notify, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            order_id: id,
+            name: body.name,
+            phone: body.phone,
+            governorate: body.governorate,
+            address: body.address,
+            product: body.product,
+            quantity: body.quantity,
+            total: total,
+            at: new Date().toISOString()
+          })
+        }).then(function (r) {
+          return { ok: true, ambiguous: false, id: id, notifyOk: !!r.ok };
+        }, function () {
+          return { ok: true, ambiguous: false, id: id, notifyOk: false };
+        });
+      });
+    }).catch(function () {
+      /* فشل شبكة: ممكن يكون الطلب وصل فعلاً — مش بنعيد الإرسال */
+      return { ok: false, ambiguous: true, id: null, notifyOk: false };
+    });
+  }
+
   /* ===================== 4) الواجهة ===================== */
 
   var currentPageProduct = null;
@@ -681,19 +956,27 @@
     ".ta-avatar{flex:none;width:28px;height:28px;display:block}",
     ".ta-avatar svg{width:28px;height:28px;display:block}",
 
-    ".ta-caption{position:fixed;z-index:59;right:16px;bottom:calc(76px + env(safe-area-inset-bottom));",
-    "max-width:200px;display:flex;align-items:flex-start;gap:8px;padding:9px 10px 9px 12px;border-radius:14px;",
+    ".ta-caption{position:fixed;z-index:59;right:76px;bottom:calc(20px + env(safe-area-inset-bottom));white-space:pre-line;",
+    "max-width:220px;display:flex;align-items:flex-start;gap:8px;padding:9px 10px 9px 12px;border-radius:14px;",
     "background:#1f1a15;border:1px solid rgba(201,164,92,.42);color:#f4eee3;font-family:inherit;font-size:.8rem;line-height:1.45;",
     "box-shadow:0 16px 34px -18px rgba(0,0,0,.9);opacity:0;transform:translateY(6px);pointer-events:none;",
     "transition:opacity .22s ease,transform .22s ease}",
     ".ta-caption.ta-caption-on{opacity:1;transform:none;pointer-events:auto}",
-    ".ta-caption:after{content:'';position:absolute;right:20px;bottom:-7px;width:12px;height:12px;background:#1f1a15;",
-    "border-right:1px solid rgba(201,164,92,.42);border-bottom:1px solid rgba(201,164,92,.42);transform:rotate(45deg)}",
+    ".ta-caption:after{content:'';position:absolute;right:-6px;bottom:16px;width:11px;height:11px;background:#1f1a15;",
+    "border-top:1px solid rgba(201,164,92,.42);border-right:1px solid rgba(201,164,92,.42);transform:rotate(45deg)}",
     ".ta-caption-txt{cursor:pointer}",
     ".ta-caption-x{flex:none;width:18px;height:18px;border-radius:6px;border:0;background:transparent;color:#a99a83;",
     "font-size:14px;line-height:1;cursor:pointer;padding:0;font-family:inherit}",
     ".ta-caption-x:hover{background:rgba(201,164,92,.14);color:#e7cf9d}",
-    "body.ta-has-bar .ta-caption{bottom:calc(150px + env(safe-area-inset-bottom))}",
+    "body.ta-has-bar .ta-caption{bottom:calc(94px + env(safe-area-inset-bottom))}",
+
+    ".ta-wa{position:fixed;z-index:60;right:16px;bottom:calc(78px + env(safe-area-inset-bottom));",
+    "width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;",
+    "background:#25d366;border:1px solid rgba(255,255,255,.22);color:#fff;text-decoration:none;",
+    "box-shadow:0 12px 26px -12px rgba(0,0,0,.85);transition:transform .18s ease,box-shadow .18s ease}",
+    ".ta-wa:hover{transform:translateY(-2px)}",
+    ".ta-wa svg{width:24px;height:24px;display:block}",
+    "body.ta-has-bar .ta-wa{bottom:calc(152px + env(safe-area-inset-bottom))}",
 
     ".ta-msgs{flex:1;overflow-y:auto;padding:14px 12px 6px;display:flex;flex-direction:column;gap:10px;",
     "-webkit-overflow-scrolling:touch;scrollbar-width:thin}",
@@ -730,7 +1013,8 @@
     ".ta-send:disabled{opacity:.55;cursor:default}",
     ".ta-send svg{width:19px;height:19px;transform:scaleX(-1)}",
 
-    "@media (min-width:900px){body.ta-has-bar .ta-caption{bottom:calc(76px + env(safe-area-inset-bottom))}",
+    "@media (min-width:900px){body.ta-has-bar .ta-caption{bottom:calc(20px + env(safe-area-inset-bottom))}",
+    "body.ta-has-bar .ta-wa{bottom:calc(78px + env(safe-area-inset-bottom))}",
     "body.ta-has-bar .ta-fab{bottom:calc(18px + env(safe-area-inset-bottom))}",
     "body.ta-has-bar .ta-panel{bottom:calc(88px + env(safe-area-inset-bottom));height:min(548px,calc(100vh - 200px))}}",
     "@media (max-width:420px){.ta-panel{right:12px;left:12px;width:auto}}",
@@ -744,7 +1028,8 @@
     return n;
   }
 
-  var fab, panel, msgs, chipsRow, input, sendBtn, titleEl, subEl, toggleBtn, caption;
+  var fab, panel, msgs, chipsRow, input, sendBtn, titleEl, subEl, toggleBtn, caption, waBtn;
+  var WA_NUMBER = "201017886489";
   var CAPTION_KEY = "ta_caption_dismissed_v1";
   var open = false;
   var busy = false;
@@ -852,6 +1137,11 @@
       toggleBtn.setAttribute("aria-label", t.toggleLabel);
     }
     if (fab) fab.setAttribute("aria-label", open ? t.close : t.open);
+    if (waBtn) {
+      waBtn.href = "https://wa.me/" + WA_NUMBER + "?text=" + encodeURIComponent(t.waMsg);
+      waBtn.setAttribute("aria-label", t.waLabel);
+      waBtn.setAttribute("title", t.waLabel);
+    }
     if (caption) {
       var capTxt = caption.querySelector(".ta-caption-txt");
       var capX = caption.querySelector(".ta-caption-x");
@@ -877,7 +1167,7 @@
 
     var result;
     try {
-      result = answer(text, currentPageProduct, currentLang);
+      result = ORDER.active ? orderFlow(text, currentLang) : answer(text, currentPageProduct, currentLang);
     } catch (e) {
       result = {
         text: T[currentLang].err,
@@ -896,6 +1186,23 @@
       history.push({ r: "b", t: result.text });
       saveHistory();
       setChips(result.chips || chipsFor(currentPageProduct, currentLang));
+
+      if (result.submit) {
+        submitOrder(currentLang).then(function (r) {
+          var msg;
+          if (r.ok && r.notifyOk) msg = r.id ? ot(currentLang, "ok")(r.id) : ot(currentLang, "okNoId");
+          else if (r.ok) msg = ot(currentLang, "notifyFail")(r.id);
+          else msg = ot(currentLang, r.ambiguous ? "ambiguous" : "failed");
+          orderReset();
+          addBubble("b", msg);
+          history.push({ r: "b", t: msg });
+          saveHistory();
+          setChips(chipsFor(currentPageProduct, currentLang));
+          setBusy(false);
+          try { input.focus({ preventScroll: true }); } catch (e) { }
+        });
+        return;
+      }
 
       if (!askConfigured) {
         setBusy(false);
@@ -1059,7 +1366,16 @@
       if (e.key === "Escape" && open) closePanel();
     });
 
+    waBtn = el("a", "ta-wa");
+    waBtn.href = "https://wa.me/" + WA_NUMBER + "?text=" + encodeURIComponent(T.ar.waMsg);
+    waBtn.target = "_blank";
+    waBtn.rel = "noopener";
+    waBtn.setAttribute("aria-label", T.ar.waLabel);
+    waBtn.setAttribute("title", T.ar.waLabel);
+    waBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38a9.9 9.9 0 0 0 4.79 1.22h.01c5.46 0 9.91-4.45 9.91-9.91C21.96 6.45 17.5 2 12.04 2zm0 18.15h-.01a8.2 8.2 0 0 1-4.18-1.15l-.3-.18-3.11.82.83-3.04-.2-.31a8.19 8.19 0 0 1-1.26-4.38c0-4.54 3.7-8.23 8.24-8.23 2.2 0 4.27.86 5.82 2.41a8.18 8.18 0 0 1 2.41 5.83c0 4.54-3.7 8.23-8.24 8.23zm4.52-6.16c-.25-.12-1.47-.72-1.7-.81-.23-.08-.4-.12-.56.13-.17.25-.64.81-.79.97-.14.17-.29.19-.54.06-.25-.12-1.05-.39-2-1.23-.74-.66-1.24-1.47-1.38-1.72-.15-.25-.02-.39.11-.51.11-.11.25-.29.37-.44.12-.14.17-.25.25-.41.08-.17.04-.31-.02-.44-.06-.12-.56-1.35-.77-1.85-.2-.48-.41-.42-.56-.43h-.48c-.17 0-.44.06-.67.31-.23.25-.88.86-.88 2.1 0 1.24.9 2.44 1.03 2.6.12.17 1.75 2.67 4.23 3.74.59.26 1.05.41 1.41.52.59.19 1.13.16 1.56.1.47-.07 1.47-.6 1.68-1.18.21-.58.21-1.08.14-1.18-.06-.11-.23-.17-.48-.29z"/></svg>';
+
     document.body.appendChild(fab);
+    document.body.appendChild(waBtn);
     document.body.appendChild(caption);
     document.body.appendChild(panel);
     setChips(chipsFor(currentPageProduct, currentLang));
