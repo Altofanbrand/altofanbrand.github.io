@@ -925,6 +925,9 @@
 
     if (ORDER.step === "product") {
       var p = orderPickProduct(text);
+      if (!p && (orderQty(text) || has(t, words(["اي حاجه", "أي حاجة", "اللي في الصفحه", "اللي في الصفحة", "ده", "دي", "اللي عندك"])))) {
+        p = currentPageProduct === "card" ? P_CARD : (currentPageProduct === "wallet" ? P_WALLET : null);
+      }
       if (!p) return { text: ot(lang, "pick"), chips: orderProductChips(lang) };
       ORDER.data.product = p;
       ORDER.step = "qty";
@@ -1362,53 +1365,50 @@
   }
 
   /* ===== حارس التكرار: نفس السؤال مرتين ورا بعض مينفعش ياخد نفس الرد مرتين ===== */
-  var turn = { q: "", n: 0 };
+  var turn = { q: "", n: 0, lastBot: "" };
 
   function deLoop(text, result, lang) {
     var t = norm(text);
     if (!t) return result;
 
-    if (t === turn.q) {
-      turn.n += 1;
+    var sameQuestion = (t === turn.q);
+    if (sameQuestion) turn.n += 1;
+    else { turn.q = t; turn.n = 0; }
 
+    /* بنعتبره تكرار لو نفس السؤال، أو لو الرد اللي جاي هو نفسه آخر رد */
+    var aboutToRepeat = !!result && !!result.text && result.text === turn.lastBot;
+    var out = result;
+
+    if (sameQuestion || aboutToRepeat) {
       if (ORDER.active) {
-        if (turn.n === 1) {
-          return {
-            text: pick(lang, "محتاج رقم بس يا فندم: 1 أو 2 أو 3.", "I just need the number: 1, 2 or 3."),
-            chips: ["1", "2", "3"]
-          };
-        }
+        /* في نص الطلب: منكررش نفس السؤال، بنعيد الاختيارات بالاسم */
         orderReset();
-        return {
+        out = {
           text: pick(lang,
-            "مش قادر أفهم الرد ده. خلينا نوقف الطلب هنا — تقدر تكلمنا على واتساب أو تبدأ الطلب من الأول.",
-            "I can't make sense of that. Let's stop the order here — message us on WhatsApp or start it again."),
-          actions: orderActions(PRODUCTS, lang),
+            "خلينا نبدأ الطلب من الأول عشان منلفّش في نفس المكان. تحب تطلب أنهي واحدة؟",
+            "Let's restart the order so we don't go in circles. Which one would you like?"),
+          chips: orderProductChips(lang)
+        };
+      } else if (sameQuestion && turn.n >= 2) {
+        out = {
+          text: pick(lang,
+            "هبعت سؤالك لصاحب البراند يرد عليك بنفسه، وأول ما يرد هتلاقيه هنا.",
+            "I'll pass your question to the brand owner — his reply will show up here."),
+          ask: true,
+          chips: []
+        };
+      } else {
+        out = {
+          text: pick(lang,
+            "معلش لو الرد ده مش اللي محتاجه. قولّي الجزء اللي مش واضح بالظبط، أو اختار من الاقتراحات اللي تحت.",
+            "Sorry if that wasn't what you needed. Tell me which part is unclear, or pick one of the suggestions below."),
           chips: chipsFor(currentPageProduct, lang)
         };
       }
-
-      if (turn.n === 1) {
-        return {
-          text: pick(lang,
-            "لو الرد ده مش اللي محتاجه، قولّي الجزء اللي مش واضح بالظبط، أو اختار من الاقتراحات.",
-            "If that wasn't what you needed, tell me which part is unclear, or pick one of the suggestions."),
-          chips: chipsFor(currentPageProduct, lang)
-        };
-      }
-
-      return {
-        text: pick(lang,
-          "هبعت سؤالك لصاحب البراند يرد عليك بنفسه، وأول ما يرد هتلاقيه هنا.",
-          "I'll pass your question to the brand owner — his reply will show up here."),
-        ask: true,
-        chips: []
-      };
     }
 
-    turn.q = t;
-    turn.n = 0;
-    return result;
+    turn.lastBot = out && out.text;
+    return out;
   }
 
   function send(raw) {
