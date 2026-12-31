@@ -41,6 +41,8 @@
       ["الإغلاق", "بدون إغلاق — فتح بسيط"]
     ],
     sizeNote: "حجمها مناسب للجيب",
+    dims: "الطول 11 سم، العرض 8 سم، السمك 2 سم",
+    dimsEn: "11 cm long, 8 cm wide, 2 cm thick",
     nameEn: "Classic natural-leather wallet",
     shortEn: "Classic wallet",
     colorEn: "brown (أسمر)",
@@ -71,6 +73,8 @@
       ["الإغلاق", "بدون إغلاق — فتح مباشر"]
     ],
     sizeNote: "رفيعة وبتدخل في جيب البنطلون",
+    dims: "الطول 10 سم، العرض 8 سم، السمك 0.5 سم",
+    dimsEn: "10 cm long, 8 cm wide, 0.5 cm thick",
     nameEn: "Natural-leather card holder",
     shortEn: "Card holder",
     colorEn: "brown (أسمر)",
@@ -492,6 +496,7 @@
   function pFeatures(p, lang) { return lang === "en" ? p.featuresEn : p.features; }
   function pSpec(p, lang) { return lang === "en" ? p.specEn : p.spec; }
   function pSize(p, lang) { return lang === "en" ? p.sizeNoteEn : p.sizeNote; }
+  function pDims(p, lang) { return lang === "en" ? p.dimsEn : p.dims; }
   function pColor(p, lang) { return lang === "en" ? p.colorEn : p.color; }
   function shipCost(lang) { return moneyIn(lang, SHOP.shipping); }
   function withShip(p, lang) { return moneyIn(lang, p.price + SHOP.shipping); }
@@ -595,6 +600,7 @@
         lines.push(pick(L, "• ", "• ") + pShort(p, L) + ": " + moneyIn(L, p.price) + " + " + shipCost(L) + " " + pick(L, "توصيل", "delivery") + " = " + withShip(p, L));
       }
       return {
+        pricey: true,
         text: pick(L,
           "التوصيل " + shipCost(L) + " لأي مكان، وبيتحسب مرة واحدة على الطلب.\n",
           "Delivery is " + shipCost(L) + " anywhere, charged once per order.\n") + lines.join("\n"),
@@ -606,11 +612,11 @@
     /* --- المقاسات --- */
     if (has(text, K.size)) {
       var parts = [];
-      for (var j = 0; j < products.length; j++) parts.push(pShort(products[j], L) + " — " + pSize(products[j], L));
+      for (var j = 0; j < products.length; j++) parts.push(pShort(products[j], L) + " — " + pDims(products[j], L));
       return {
         text: pick(L,
-          "المقاسات بالسنتيمتر مش مكتوبة على الموقع، فمش هخترع أرقام. المكتوب: " + parts.join("، و") + ".",
-          "Sizes in centimetres aren't on the site, so I won't invent numbers. What's stated: " + parts.join("; ") + "."),
+          "المقاسات: " + parts.join("، و") + ".",
+          "Sizes: " + parts.join("; ") + "."),
         ask: true, chips: []
       };
     }
@@ -701,6 +707,7 @@
       }
       return {
         text: pt,
+        pricey: true,
         actions: orderActions(products, L),
         chips: pick(L, ["إزاي أطلب؟", "الشحن بكام؟"], ["How do I order?", "Shipping cost?"])
       };
@@ -1505,7 +1512,8 @@
       function finishAsk(r) {
         var answer = r && r.answer;
         if (answer) { say(answer, null, chipsFor(currentPageProduct, currentLang)); return; }
-        var lead = (result && result.text && !result.handoffOnly) ? result.text + "\n" : "";
+        /* ممنوع نطبع أي رد محلي قبل التحويل: ممكن يكون فيه سعر مش مؤكد */
+        var lead = "";
         say(lead + (r && r.pending ? T[currentLang].askPending : T[currentLang].askDown), null, []);
         if (r && r.pending && typeof r.wait === "function") {
           r.wait().then(function (ownerAnswer) {
@@ -1532,6 +1540,7 @@
       /* الرد المحلي: للطلب، وللمجاملة، ولو الموديل وقع */
       function renderLocal() {
         var res = result;
+        if (res.pricey) { handToOwner(); return; }
         if (res.ask) res.text += "\n" + T[currentLang].askOff;
         var b = addBubble("b", res.text);
         addActions(b, res.actions);
