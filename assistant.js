@@ -101,6 +101,9 @@
   var ASK_POLL_EVERY_MS = 2500;      /* how often we ask for the owner's answer */
   var ASK_POLL_FOR_MS = 90000;       /* how long we keep waiting (90 seconds) */
 
+  /* شخصية الموقع: تفاحة */
+  var MASCOT = '<svg viewBox="4 2 56 58" aria-hidden="true"> <defs> <radialGradient id="taApBody" cx="38%" cy="30%" r="74%"> <stop offset="0" stop-color="#f8dc6c"/><stop offset="1" stop-color="#d9981a"/> </radialGradient> </defs> <circle cx="32" cy="36" r="30" fill="#c9a45c" opacity=".15"/> <path d="M32 17 C 40 10, 52 12, 55 22 C 58 32, 56 46, 48 53 C 42 58, 36 59, 32 59 C 28 59, 22 58, 16 53 C 8 46, 6 32, 9 22 C 12 12, 24 10, 32 17 Z" fill="url(#taApBody)" stroke="#a9740f" stroke-width="1.6"/> <path d="M31.6 17.5 C 31.2 12.5, 32 7.5, 34.2 4.2" fill="none" stroke="#7a5230" stroke-width="3.6" stroke-linecap="round"/> <ellipse cx="24" cy="35" rx="4.8" ry="5.6" fill="#1a1208"/> <ellipse cx="40" cy="35" rx="4.8" ry="5.6" fill="#1a1208"/> <circle cx="25.8" cy="32.4" r="1.9" fill="#fff"/> <circle cx="41.8" cy="32.4" r="1.9" fill="#fff"/> <path d="M23.5 43.5 q8.5 9 17 0" fill="none" stroke="#1a1208" stroke-width="3.4" stroke-linecap="round"/> <ellipse cx="16" cy="42" rx="3.8" ry="2.4" fill="#e8a06a" opacity=".7"/> <ellipse cx="48" cy="42" rx="3.8" ry="2.4" fill="#e8a06a" opacity=".7"/> </svg>';
+
   /* هل آخر سؤال وصل فعلاً للخدمة؟ (لو لأ، بنقول للزبون إننا مش عارفين نوصّله) */
   var lastAskDelivered = false;
 
