@@ -1,0 +1,800 @@
+/*!
+ * مساعد الطوفان — المساعد داخل الموقع (المرحلة 1)
+ * كل الردود مبنية على محتوى صفحات الموقع نفسه (index.html / wallet.html / card-holder.html).
+ * مفيش أي مفاتيح سرية جوه الصفحة. الاتصال الخارجي الوحيد (اختياري) هو خدمة
+ * سؤال صاحب البراند ASK_OWNER_ENDPOINT، وبتشتغل بس لما الرابط يتحدد تحت.
+ */
+(function () {
+  "use strict";
+
+  if (window.__altofanAssistant) return;
+  window.__altofanAssistant = true;
+
+  /* ===================== 1) البيانات (من صفحات الموقع) ===================== */
+
+  var SHOP = {
+    brand: "الطوفان",
+    tagline: "أناقة في جيبك، بروح مصرية",
+    shipping: 40,
+    warrantyMonths: 6,
+    exchangeDays: 10
+  };
+
+  var P_WALLET = {
+    id: "wallet",
+    name: "محفظة جلد طبيعي (كلاسيك)",
+    short: "المحفظة الكلاسيك",
+    model: "كلاسيك",
+    price: 380,
+    color: "أسمر",
+    page: "wallet.html",
+    desc: "محفظة كلاسيك من الجلد الطبيعي، 5 جيوب: أربعة للكروت وفتحة شفافة للـ ID، وجيب للأوراق النقدية. حجمها مناسب للجيب، والجلد بيكسب لون أحلى مع الاستخدام.",
+    features: [
+      "جيب للأوراق النقدية",
+      "5 جيوب: 4 للكروت + فتحة شفافة للـ ID",
+      "جلد طبيعي وخياطة على الأطراف",
+      "حجمها مناسب للجيب"
+    ],
+    spec: [
+      ["نوع الجلد", "جلد طبيعي"],
+      ["الخياطة", "خياطة ظاهرة على الأطراف"],
+      ["الإغلاق", "بدون إغلاق — فتح بسيط"]
+    ],
+    sizeNote: "حجمها مناسب للجيب"
+  };
+
+  var P_CARD = {
+    id: "card",
+    name: "حاملة كروت جلد طبيعي",
+    short: "حاملة الكروت",
+    model: "كارد هولدر",
+    price: 220,
+    color: "أسمر",
+    page: "card-holder.html",
+    desc: "حاملة كروت من الجلد الطبيعي بـ 6 جيوب (3 على كل ناحية) وجيب أوسط للفلوس والأوراق. رفيعة وبتدخل في جيب البنطلون، والخياطة على الأطراف بتخليها تفضل ماسكة شكلها.",
+    features: [
+      "6 جيوب للكروت (3 على كل ناحية)",
+      "جيب أوسط للفلوس والأوراق",
+      "جلد طبيعي وخياطة على الأطراف",
+      "رفيعة وبتدخل في جيب البنطلون"
+    ],
+    spec: [
+      ["نوع الجلد", "جلد طبيعي"],
+      ["الخياطة", "خياطة ظاهرة على الأطراف"],
+      ["الإغلاق", "بدون إغلاق — فتح مباشر"]
+    ],
+    sizeNote: "رفيعة وبتدخل في جيب البنطلون"
+  };
+
+  var PRODUCTS = [P_WALLET, P_CARD];
+  var byId = { wallet: P_WALLET, card: P_CARD };
+
+  function money(n) { return String(n) + " ج.م"; }
+  function withShipping(p) { return p.price + SHOP.shipping; }
+
+  /* ========================================================================
+   *  ⬇️⬇️  رابط خدمة "اسأل صاحب البراند" — السطر الوحيد اللي بيتغير  ⬇️⬇️
+   *  حط هنا رابط الخدمة لما تبقى جاهزة، مثال:
+   *  "https://altofan-ask.example.workers.dev/ask"
+   *  لو سايبه فاضي (""): المساعد بيقول للزبون إن الخدمة لسه مش متوصلة،
+   *  ومش بيوعد برد. مفيش أي مفتاح سري هنا — الرابط بس.
+   * ===================================================================== */
+  var ASK_OWNER_ENDPOINT = "";
+  /* ===================================================================== */
+
+  var ASK_TIMEOUT_MS = 15000;
+
+  /* هل آخر سؤال وصل فعلاً للخدمة؟ (لو لأ، بنقول للزبون إننا مش عارفين نوصّله) */
+  var lastAskDelivered = false;
+
+  /* السؤال اللي المساعد مش عارفه: بيتبعت لصاحب البراند ويرجع نص الرد أو null */
+  function askOwner(question) {
+    return new Promise(function (resolve) {
+      lastAskDelivered = false;
+      var url = String(ASK_OWNER_ENDPOINT || "").trim();
+      if (!url) { resolve(null); return; }
+      var payload = JSON.stringify({
+        question: String(question || ""),
+        page: location.pathname,
+        product: currentPageProduct || "",
+        at: new Date().toISOString()
+      });
+      var ctrl = null;
+      var timer = null;
+      function done(value) {
+        if (timer) { clearTimeout(timer); timer = null; }
+        resolve(value);
+      }
+      try {
+        if (typeof AbortController !== "undefined") {
+          ctrl = new AbortController();
+          timer = setTimeout(function () { try { ctrl.abort(); } catch (e) { } }, ASK_TIMEOUT_MS);
+        }
+        fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: payload,
+          signal: ctrl ? ctrl.signal : undefined
+        }).then(function (res) {
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          return res.json();
+        }).then(function (data) {
+          lastAskDelivered = true;
+          var a = data && (typeof data.answer === "string" ? data.answer : (data.answer && data.answer.text));
+          a = typeof a === "string" ? a.trim() : "";
+          done(a || null);
+        }).catch(function () { done(null); });
+      } catch (e) {
+        done(null);
+      }
+    });
+  }
+
+  /* ===================== 2) فهم السؤال ===================== */
+
+  var AR_DIGITS = {
+    "٠": "0", "١": "1", "٢": "2", "٣": "3", "٤": "4",
+    "٥": "5", "٦": "6", "٧": "7", "٨": "8", "٩": "9",
+    "۰": "0", "۱": "1", "۲": "2", "۳": "3", "۴": "4",
+    "۵": "5", "۶": "6", "۷": "7", "۸": "8", "۹": "9"
+  };
+
+  function norm(s) {
+    return String(s == null ? "" : s)
+      .toLowerCase()
+      .replace(/[٠-٩۰-۹]/g, function (d) { return AR_DIGITS[d] || d; })
+      .replace(/[\u064B-\u0652\u0670\u0640\u06D6-\u06ED]/g, "")
+      .replace(/[أإآٱ]/g, "ا")
+      .replace(/ى/g, "ي")
+      .replace(/ئ/g, "ي")
+      .replace(/ؤ/g, "و")
+      .replace(/ة/g, "ه")
+      .replace(/[^\w\u0600-\u06FF]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function words(list) { return list.map(norm); }
+
+  /* هل النص فيه أي كلمة من القائمة؟ (على مستوى الكلمة، مع تحمّل السوابق واللواحق) */
+  function has(text, list) {
+    var toks = text.split(" ");
+    for (var i = 0; i < list.length; i++) {
+      var w = list[i];
+      if (!w) continue;
+      if (w.indexOf(" ") !== -1) {
+        if (text.indexOf(w) !== -1) return true;
+        continue;
+      }
+      for (var j = 0; j < toks.length; j++) {
+        var t = toks[j];
+        if (!t) continue;
+        if (t === w) return true;
+        if (w.length >= 3 && t.indexOf(w) !== -1) return true;
+      }
+    }
+    return false;
+  }
+
+  var K = {
+    price: words(["سعر", "سعرها", "سعره", "الاسعار", "اسعار", "بكام", "بكم", "كام", "تمن", "ثمن", "price", "اجمالي", "الاجمالي", "تكلفة", "التكلفة"]),
+    material: words(["جلد", "الجلد", "طبيعي", "الطبيعي", "خام", "الخام", "نوع", "صناعة", "اصلي", "leather", "خامة", "خامتها"]),
+    color: words(["لون", "اللون", "لونها", "الوان", "الوانها", "درجة", "درجات", "اسمر", "اسود", "بني"]),
+    pockets: words(["جيب", "جيوب", "الجيوب", "جيوبها", "بطايق", "كروت", "الكروت", "id", "فلوس", "اوراق", "نقود", "شفافة"]),
+    size: words(["مقاس", "المقاس", "مقاسات", "المقاسات", "حجم", "الحجم", "حجمها", "ابعاد", "سم", "سنتيمتر", "كبير", "صغير", "رفيع", "رفيعة", "تخين", "cm"]),
+    shipping: words(["شحن", "الشحن", "توصيل", "التوصيل", "شحنها", "بيوصل", "بتوصلوا", "توصلوا", "بتشحنوا", "دليفري", "delivery", "شحنتوا", "توصلكم"]),
+    duration: words(["يوم", "ايام", "امتي", "امتى", "مدة", "المدة", "وقت", "متى", "هيوصل", "يوصل", "بتوصل", "تستغرق", "بياخد", "بياخدوا"]),
+    payment: words(["دفع", "الدفع", "ادفع", "فيزا", "كاش", "فودافون", "انستاباي", "instapay", "اقساط", "تقسيط", "الاستلام", "استلام", "cod", "payment", "محفظة الكترونية"]),
+    warranty: words(["ضمان", "الضمان", "استبدال", "الاستبدال", "ارجاع", "الارجاع", "مرتجع", "تبديل", "عيب", "عاجبني", "ضمانة"]),
+    order: words(["اطلب", "طلب", "اوردر", "اشتري", "شراء", "فورم", "الفورم", "order", "احجز", "ابعت", "اشترى"]),
+    bulk: words(["خصم", "الخصم", "تخفيض", "جملة", "عرض", "عروض", "اكتر", "اتنين", "تلاتة", "discount"]),
+    contact: words(["واتساب", "whatsapp", "رقم", "تليفون", "موبايل", "تواصل", "اتواصل", "كلمكم", "اكلمكم", "كلمنا", "اتصل", "تليفونكم"]),
+    place: words(["المحل", "فين", "عنوان", "عنوانكم", "فرع", "فروع", "معرض", "مكان", "مكانكم", "مقر"]),
+    about: words(["البراند", "براند", "عنكم", "الطوفان", "ماركة", "حكاية", "مين"]),
+    stock: words(["موجود", "متوفر", "متاح", "الكمية", "ستوك", "stock", "خلص", "نفد"]),
+    catalogue: words(["المنتجات", "منتجات", "عندكم", "موديلات", "انواع", "الوان", "ايه", "بتعملوا"]),
+    greet: words(["اهلا", "هاي", "هلا", "سلام", "صباح", "مساء", "ازيك", "ازيكم", "hello", "hi"]),
+    thanks: words(["شكرا", "متشكر", "تسلم", "تسلمي", "thanks", "thank"]),
+    help: words(["مساعدة", "ساعدني", "help", "بتعرف", "تعمل"])
+  };
+
+  function detectProducts(text, ctx) {
+    var wantWallet = has(text, words(["محفظة", "محافظ", "المحفظة", "wallet", "كلاسيك", "classic"]));
+    var wantCard = has(text, words(["حاملة", "كروت", "كارد", "holder", "بطايق", "الكروت"]));
+    if (wantWallet && !wantCard) return [P_WALLET];
+    if (wantCard && !wantWallet) return [P_CARD];
+    if (wantWallet && wantCard) return PRODUCTS.slice();
+    return ctx ? [byId[ctx]] : PRODUCTS.slice();
+  }
+
+  function quantities(text) {
+    var m = text.match(/\b(\d{1,3})\b/g);
+    if (!m) return 0;
+    for (var i = 0; i < m.length; i++) {
+      var n = parseInt(m[i], 10);
+      if (n > 0 && n <= 50) return n;
+    }
+    return 0;
+  }
+
+  /* كلمة سعر صريحة؟ (عشان "الكروت بتاخد كام كارت" تروح للجيوب مش للسعر) */
+  var PRICE_WORDS = words(["بكام", "بكم", "سعر", "سعرها", "سعره", "الاسعار", "اسعار", "تمن", "ثمن", "اجمالي", "الاجمالي", "تكلفة", "التكلفة", "price"]);
+  function priceWord(text) { return has(text, PRICE_WORDS); }
+
+  /* ===================== 3) الردود ===================== */
+
+  function orderActions(products) {
+    var acts = [];
+    for (var i = 0; i < products.length && i < 2; i++) {
+      var p = products[i];
+      if (isCurrentPage(p)) acts.push({ label: "افتح فورم " + p.short, act: "order" });
+      else acts.push({ label: "اطلب " + p.short, href: p.page + "#order" });
+    }
+    return acts;
+  }
+
+  function productActions(products) {
+    var acts = [];
+    for (var i = 0; i < products.length && i < 2; i++) {
+      var p = products[i];
+      if (!isCurrentPage(p)) acts.push({ label: "شوف " + p.short, href: p.page });
+    }
+    return acts;
+  }
+
+  function chipsFor(pageProduct) {
+    var chips = ["الأسعار كام؟", "الجلد طبيعي؟", "الشحن بكام؟"];
+    if (pageProduct) chips.push("المقاسات إيه؟", "الضمان والاستبدال؟", "إزاي أطلب؟");
+    else chips.push("الفرق بين المحفظة وحاملة الكروت إيه؟", "إزاي أطلب؟");
+    return chips;
+  }
+
+  function answer(raw, pageProduct) {
+    var text = norm(raw);
+    var products = detectProducts(text, pageProduct);
+    var qty = quantities(text);
+
+    var fShip = has(text, K.shipping);
+    var fDur = has(text, K.duration);
+
+    /* --- تحية --- */
+    if (has(text, K.greet) && !fShip && !has(text, K.price) && text.split(" ").length <= 4) {
+      return {
+        text: "أهلًا، أنا مساعد الطوفان. أسألني عن المحافظ وحاملة الكروت: الأسعار، الجلد، المقاسات، الشحن، أو إزاي تطلب.",
+        chips: chipsFor(pageProduct)
+      };
+    }
+
+    /* --- شكر --- */
+    if (has(text, K.thanks) && text.split(" ").length <= 4) {
+      return { text: "العفو، لو حابب تعرف حاجة تانية عن المنتجات أنا هنا.", chips: chipsFor(pageProduct) };
+    }
+
+    /* --- الدفع --- */
+    if (has(text, K.payment) && !fShip) {
+      return {
+        text: "طريقة الدفع مش مكتوبة على الموقع، ومش هألفها.",
+        ask: true,
+        chips: []
+      };
+    }
+
+    /* --- الضمان والاستبدال --- */
+    if (has(text, K.warranty)) {
+      return {
+        text: "في ضمان " + SHOP.warrantyMonths + " شهور، والاستبدال خلال " + SHOP.exchangeDays + " أيام من الاستلام. لو حصلت أي مشكلة، كلمنا على الرقم اللي في آخر الصفحة وأحنا نظبطها.",
+        chips: ["إزاي أطلب؟", "الشحن بكام؟"]
+      };
+    }
+
+    /* --- الشحن: المدة --- */
+    if (fShip && fDur) {
+      return {
+        text: "التوصيل " + money(SHOP.shipping) + " لأي مكان. أما مدة التوصيل بالأيام فمش مكتوبة على الموقع، ومش هخمّنها.",
+        ask: true,
+        chips: []
+      };
+    }
+
+    /* --- الشحن: السعر --- */
+    if (fShip) {
+      var lines = [];
+      for (var i = 0; i < products.length; i++) {
+        var p = products[i];
+        lines.push("• " + p.short + ": " + money(p.price) + " + " + money(SHOP.shipping) + " توصيل = " + money(withShipping(p)));
+      }
+      return {
+        text: "التوصيل " + money(SHOP.shipping) + " لأي مكان، وبيتحسب مرة واحدة على الطلب.\n" + lines.join("\n"),
+        actions: orderActions(products),
+        chips: ["إزاي أطلب؟", "الضمان والاستبدال؟"]
+      };
+    }
+
+    /* --- المقاسات --- */
+    if (has(text, K.size)) {
+      var parts = [];
+      for (var j = 0; j < products.length; j++) parts.push(products[j].short + " — " + products[j].sizeNote);
+      return {
+        text: "المقاسات بالسنتيمتر مش مكتوبة على الموقع، فمش هخترع أرقام. المكتوب: " + parts.join("، و") + ".",
+        ask: true,
+        chips: []
+      };
+    }
+
+    /* --- اللون --- */
+    if (has(text, K.color)) {
+      var colors = {};
+      for (var c = 0; c < products.length; c++) colors[products[c].color] = 1;
+      var ct = products.length === 1
+        ? "اللون المتاح في " + products[0].short + ": " + products[0].color + "."
+        : "اللون المتاح في المنتجين: " + Object.keys(colors).join(" و") + ".";
+      ct += " مفيش ألوان تانية مكتوبة على الموقع.";
+      return { text: ct, actions: orderActions(products), chips: ["الأسعار كام؟", "الجلد طبيعي؟"] };
+    }
+
+    /* --- الجيوب والتفاصيل --- */
+    if (has(text, K.pockets) && !priceWord(text)) {
+      var pl = [];
+      for (var k = 0; k < products.length; k++) {
+        var pr = products[k];
+        pl.push(pr.short + " (" + money(pr.price) + "):\n- " + pr.features.join("\n- "));
+      }
+      return { text: pl.join("\n\n"), actions: productActions(products), chips: ["الأسعار كام؟", "إزاي أطلب؟"] };
+    }
+
+    /* --- الجلد والخامة --- */
+    if (has(text, K.material)) {
+      var mt = "أيوه، المنتج من الجلد الطبيعي. الخياطة ظاهرة على الأطراف، والإغلاق بدون إغلاق — فتح بسيط في المحفظة وفتح مباشر في حاملة الكروت.";
+      if (products.length === 1) mt = "أيوه، " + products[0].short + " من الجلد الطبيعي، والخياطة ظاهرة على الأطراف. الإغلاق: " + products[0].spec[2][1] + ".";
+      return { text: mt, actions: productActions(products), chips: ["الأسعار كام؟", "المقاسات إيه؟"] };
+    }
+
+    /* --- خصم / كمية --- */
+    if (has(text, K.bulk)) {
+      var bt = "خصومات الكمية مش مكتوبة على الموقع، فمش هأكدلك خصم من عندي. ";
+      if (qty > 1 && products.length === 1) {
+        bt += "لو طلبت " + qty + " من " + products[0].short + ": " + qty + " × " + money(products[0].price) + " = " + money(qty * products[0].price) + "، + " + money(SHOP.shipping) + " توصيل = " + money(qty * products[0].price + SHOP.shipping) + ". ";
+      }
+      bt += "";
+      return { text: bt, ask: true, chips: [] };
+    }
+
+    /* --- الطلب --- */
+    if (has(text, K.order)) {
+      return {
+        text: "الطلب من الموقع نفسه: املا الفورم بالاسم، رقم التليفون، المحافظة/المنطقة، العنوان بالتفصيل، والكمية. الإجمالي بيظهر لوحده (سعر المنتج + " + money(SHOP.shipping) + " توصيل)، وبعدها اضغط «أرسل الطلب».",
+        actions: orderActions(products),
+        chips: ["الشحن بكام؟", "الضمان والاستبدال؟"]
+      };
+    }
+
+    /* --- السعر --- */
+    if (has(text, K.price) || qty) {
+      var pt;
+      if (products.length === 2) {
+        pt = "الأسعار: " + P_WALLET.short + " " + money(P_WALLET.price) + "، و" + P_CARD.short + " " + money(P_CARD.price) + ". والتوصيل " + money(SHOP.shipping) + " لأي مكان.";
+      } else {
+        var one = products[0];
+        pt = one.short + " بـ " + money(one.price) + "، والتوصيل " + money(SHOP.shipping) + " لأي مكان — يعني الإجمالي " + money(withShipping(one)) + ".";
+        if (qty > 1) {
+          pt += "\nلو " + qty + " قطع: " + qty + " × " + money(one.price) + " = " + money(qty * one.price) + "، + " + money(SHOP.shipping) + " توصيل = " + money(qty * one.price + SHOP.shipping) + ".";
+        }
+      }
+      return { text: pt, actions: orderActions(products), chips: ["إزاي أطلب؟", "الشحن بكام؟"] };
+    }
+
+    /* --- المتاح --- */
+    if (has(text, K.stock)) {
+      return {
+        text: "الكمية المتاحة مش مكتوبة على الموقع.",
+        ask: true,
+        chips: []
+      };
+    }
+
+    /* --- المكان / المحل --- */
+    if (has(text, K.place)) {
+      return {
+        text: "عنوان المحل أو مكان الاستلام مش مكتوب على الموقع، فمش هألفه.",
+        ask: true,
+        chips: []
+      };
+    }
+
+    /* --- البراند --- */
+    if (has(text, K.about)) {
+      return {
+        text: SHOP.brand + " — محافظ وحاملة كروت من الجلد الطبيعي. " + SHOP.tagline + ". عندنا موديلين دلوقتي: " + P_WALLET.short + " بـ " + money(P_WALLET.price) + "، و" + P_CARD.short + " بـ " + money(P_CARD.price) + ".",
+        actions: productActions(PRODUCTS),
+        chips: ["الأسعار كام؟", "الجلد طبيعي؟"]
+      };
+    }
+
+    /* --- كل المنتجات --- */
+    if (has(text, K.catalogue) && !has(text, K.price)) {
+      return {
+        text: "عندنا دلوقتي حاجتين:\n1) " + P_WALLET.name + " — " + money(P_WALLET.price) + ". " + P_WALLET.desc + "\n\n2) " + P_CARD.name + " — " + money(P_CARD.price) + ". " + P_CARD.desc,
+        actions: productActions(PRODUCTS).concat([orderActions(PRODUCTS)[0]]),
+        chips: ["الشحن بكام؟", "إزاي أطلب؟"]
+      };
+    }
+
+    /* --- مساعدة --- */
+    if (has(text, K.help)) {
+      return {
+        text: "أقدر أساعدك في: الأسعار، الجلد والخياطة، الجيوب، المقاسات، الشحن، الضمان والاستبدال، وإزاي تطلب. اسألني بأي صيغة.",
+        chips: chipsFor(pageProduct)
+      };
+    }
+
+    /* --- التواصل --- */
+    if (has(text, K.contact)) {
+      return {
+        text: "التواصل مع صاحب البراند على واتساب — الرقم مكتوب في آخر الصفحة. أو سيب طلبك في الفورم وهنكلمك.",
+        actions: orderActions(products),
+        chips: ["الأسعار كام؟", "إزاي أطلب؟"]
+      };
+    }
+
+    /* --- مفيش إجابة في بيانات الموقع: نوديه لواتساب بسؤاله جاهز --- */
+    return {
+      text: "المعلومة دي مش موجودة في بيانات الموقع، ومش هألفها.",
+      ask: true,
+      chips: []
+    };
+  }
+
+  /* ===================== 4) الواجهة ===================== */
+
+  var currentPageProduct = null;
+  function detectPageProduct() {
+    var path = (location.pathname || "").toLowerCase();
+    if (path.indexOf("card-holder") !== -1) return "card";
+    if (path.indexOf("wallet") !== -1) return "wallet";
+    return null;
+  }
+  function isCurrentPage(p) { return detectPageProduct() === p.id; }
+
+  var CSS = [
+    ".ta-fab{position:fixed;z-index:60;right:16px;bottom:calc(18px + env(safe-area-inset-bottom));",
+    "width:58px;height:58px;border-radius:50%;border:1px solid rgba(231,207,157,.55);cursor:pointer;",
+    "background:linear-gradient(180deg,#e2c485,#c39c52);color:#1a1208;display:flex;align-items:center;justify-content:center;",
+    "box-shadow:0 16px 34px -14px rgba(0,0,0,.85),0 0 0 6px rgba(201,164,92,.07);",
+    "transition:transform .18s ease,box-shadow .18s ease;font-family:inherit;padding:0;margin:0}",
+    ".ta-fab:hover{transform:translateY(-2px);box-shadow:0 20px 40px -14px rgba(0,0,0,.9),0 0 0 8px rgba(201,164,92,.10)}",
+    ".ta-fab:active{transform:translateY(0)}",
+    ".ta-fab svg{width:26px;height:26px;display:block}",
+    ".ta-fab .ta-fab-close{display:none;font-size:26px;line-height:1;font-weight:600;margin-top:-2px}",
+    ".ta-fab[aria-expanded='true'] .ta-fab-chat{display:none}",
+    ".ta-fab[aria-expanded='true'] .ta-fab-close{display:block}",
+    "body.ta-has-bar .ta-fab{bottom:calc(92px + env(safe-area-inset-bottom))}",
+
+    ".ta-panel{position:fixed;z-index:61;right:16px;bottom:calc(88px + env(safe-area-inset-bottom));",
+    "width:min(378px,calc(100vw - 24px));height:min(548px,calc(100vh - 200px));",
+    "display:flex;flex-direction:column;overflow:hidden;border-radius:18px;",
+    "background:linear-gradient(180deg,#171310 0%,#100d0b 100%);border:1px solid rgba(201,164,92,.42);",
+    "box-shadow:0 30px 70px -24px rgba(0,0,0,.95),0 0 0 1px rgba(0,0,0,.4);",
+    "font-family:inherit;direction:rtl;opacity:0;transform:translateY(10px) scale(.985);pointer-events:none;",
+    "transition:opacity .18s ease,transform .18s ease}",
+    ".ta-panel.ta-open{opacity:1;transform:none;pointer-events:auto}",
+    "body.ta-has-bar .ta-panel{bottom:calc(162px + env(safe-area-inset-bottom));height:min(548px,calc(100vh - 268px))}",
+
+    ".ta-head{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid rgba(201,164,92,.22);",
+    "background:linear-gradient(180deg,rgba(201,164,92,.12),rgba(201,164,92,.02));flex:none}",
+    ".ta-head-txt{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}",
+    ".ta-head-txt strong{font-size:.95rem;font-weight:800;color:#e7cf9d}",
+    ".ta-head-txt span{font-size:.68rem;color:#a99a83;line-height:1.3}",
+    ".ta-close{flex:none;width:32px;height:32px;border-radius:10px;border:1px solid rgba(201,164,92,.3);",
+    "background:transparent;color:#e7cf9d;font-size:20px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}",
+    ".ta-close:hover{background:rgba(201,164,92,.12)}",
+    ".ta-dot{flex:none;width:9px;height:9px;border-radius:50%;background:#7ec98a;box-shadow:0 0 0 3px rgba(126,201,138,.16)}",
+
+    ".ta-msgs{flex:1;overflow-y:auto;padding:14px 12px 6px;display:flex;flex-direction:column;gap:10px;",
+    "-webkit-overflow-scrolling:touch;scrollbar-width:thin}",
+    ".ta-msgs::-webkit-scrollbar{width:6px}",
+    ".ta-msgs::-webkit-scrollbar-thumb{background:rgba(201,164,92,.3);border-radius:6px}",
+    ".ta-msg{max-width:88%;font-size:.86rem;line-height:1.65;padding:10px 12px;border-radius:14px;white-space:pre-line;word-break:break-word}",
+    ".ta-msg-b{align-self:flex-start;background:#1f1a15;border:1px solid rgba(201,164,92,.22);color:#f4eee3;border-start-start-radius:5px}",
+    ".ta-msg-u{align-self:flex-end;background:linear-gradient(180deg,#e2c485,#c39c52);color:#1a1208;border:1px solid transparent;border-start-end-radius:5px;font-weight:600}",
+    ".ta-msg a{color:#e7cf9d;text-decoration:underline}",
+    ".ta-typing{display:flex;gap:4px;align-items:center;padding:12px 14px}",
+    ".ta-typing i{width:6px;height:6px;border-radius:50%;background:#c9a45c;opacity:.45;animation:ta-bounce 1s infinite}",
+    ".ta-typing i:nth-child(2){animation-delay:.15s}",
+    ".ta-typing i:nth-child(3){animation-delay:.3s}",
+    "@keyframes ta-bounce{0%,60%,100%{transform:translateY(0);opacity:.35}30%{transform:translateY(-4px);opacity:.95}}",
+
+    ".ta-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}",
+    ".ta-act{display:inline-block;font-size:.76rem;font-weight:700;padding:7px 11px;border-radius:10px;cursor:pointer;",
+    "border:1px solid rgba(201,164,92,.45);background:rgba(201,164,92,.10);color:#e7cf9d;text-decoration:none;font-family:inherit}",
+    ".ta-act:hover{background:rgba(201,164,92,.2)}",
+
+    ".ta-chips{flex:none;display:flex;gap:6px;overflow-x:auto;padding:8px 12px;border-top:1px solid rgba(201,164,92,.14);scrollbar-width:none}",
+    ".ta-chips::-webkit-scrollbar{display:none}",
+    ".ta-chip{flex:none;font-size:.74rem;padding:6px 11px;border-radius:999px;cursor:pointer;white-space:nowrap;",
+    "border:1px solid rgba(201,164,92,.32);background:transparent;color:#c9b28a;font-family:inherit}",
+    ".ta-chip:hover{background:rgba(201,164,92,.12);color:#e7cf9d}",
+
+    ".ta-form{flex:none;display:flex;gap:8px;padding:10px 12px calc(12px + env(safe-area-inset-bottom));border-top:1px solid rgba(201,164,92,.18);background:#120f0d}",
+    ".ta-input{flex:1;min-width:0;font-family:inherit;font-size:.85rem;color:#f4eee3;background:#1a1613;",
+    "border:1px solid rgba(201,164,92,.28);border-radius:12px;padding:10px 12px;outline:none}",
+    ".ta-input::placeholder{color:#8d8171}",
+    ".ta-input:focus{border-color:rgba(201,164,92,.6);box-shadow:0 0 0 3px rgba(201,164,92,.10)}",
+    ".ta-send{flex:none;width:42px;height:42px;border-radius:12px;border:1px solid transparent;cursor:pointer;",
+    "background:linear-gradient(180deg,#e2c485,#c39c52);color:#1a1208;display:flex;align-items:center;justify-content:center;padding:0}",
+    ".ta-send:disabled{opacity:.55;cursor:default}",
+    ".ta-send svg{width:19px;height:19px;transform:scaleX(-1)}",
+
+    "@media (min-width:900px){body.ta-has-bar .ta-fab{bottom:calc(18px + env(safe-area-inset-bottom))}",
+    "body.ta-has-bar .ta-panel{bottom:calc(88px + env(safe-area-inset-bottom));height:min(548px,calc(100vh - 200px))}}",
+    "@media (max-width:420px){.ta-panel{right:12px;left:12px;width:auto}}",
+    "@media (prefers-reduced-motion:reduce){.ta-panel{transition:none}.ta-typing i{animation:none}}"
+  ].join("\n");
+
+  function el(tag, cls, html) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (html != null) n.innerHTML = html;
+    return n;
+  }
+
+  var fab, panel, msgs, chipsRow, input, sendBtn;
+  var open = false;
+  var busy = false;
+  var history = [];
+  var STORE_KEY = "ta_chat_v1";
+
+  function saveHistory() {
+    try { sessionStorage.setItem(STORE_KEY, JSON.stringify(history.slice(-30))); } catch (e) { }
+  }
+
+  function loadHistory() {
+    try {
+      var raw = sessionStorage.getItem(STORE_KEY);
+      if (!raw) return null;
+      var arr = JSON.parse(raw);
+      return Array.isArray(arr) ? arr : null;
+    } catch (e) { return null; }
+  }
+
+  function scrollDown() {
+    if (msgs) msgs.scrollTop = msgs.scrollHeight;
+  }
+
+  function addBubble(role, text) {
+    var b = el("div", "ta-msg " + (role === "u" ? "ta-msg-u" : "ta-msg-b"));
+    b.textContent = text;
+    msgs.appendChild(b);
+    scrollDown();
+    return b;
+  }
+
+
+  function addActions(container, actions) {
+    if (!actions || !actions.length) return;
+    var row = el("div", "ta-actions");
+    actions.forEach(function (a) {
+      var node;
+      if (a.href) {
+        node = el("a", "ta-act");
+        node.href = a.href;
+        if (a.href.indexOf("http") === 0) { node.target = "_blank"; node.rel = "noopener"; }
+        node.textContent = a.label;
+      } else {
+        node = el("button", "ta-act");
+        node.type = "button";
+        node.textContent = a.label;
+        node.addEventListener("click", function () {
+          if (a.act === "order") goToOrder();
+        });
+      }
+      row.appendChild(node);
+    });
+    container.appendChild(row);
+    scrollDown();
+  }
+
+  function goToOrder() {
+    var target = document.getElementById("order");
+    if (target) {
+      target.scrollIntoView({ behavior: "smooth", block: "start" });
+      setTimeout(function () {
+        var nameField = document.getElementById("of-name");
+        if (nameField) { try { nameField.focus({ preventScroll: true }); } catch (e) { nameField.focus(); } }
+      }, 500);
+    } else {
+      location.href = P_WALLET.page + "#order";
+    }
+  }
+
+  function setChips(list) {
+    chipsRow.innerHTML = "";
+    chipsRow.style.display = (list && list.length) ? "flex" : "none";
+    (list || []).forEach(function (label) {
+      var c = el("button", "ta-chip");
+      c.type = "button";
+      c.textContent = label;
+      c.addEventListener("click", function () { send(label); });
+      chipsRow.appendChild(c);
+    });
+  }
+
+  function setBusy(v) {
+    busy = v;
+    sendBtn.disabled = v;
+  }
+
+  function send(raw) {
+    var text = String(raw || "").trim();
+    if (!text || busy) return;
+    input.value = "";
+    addBubble("u", text);
+    history.push({ r: "u", t: text });
+    saveHistory();
+    setBusy(true);
+    var typing = el("div", "ta-msg ta-msg-b ta-typing", "<i></i><i></i><i></i>");
+    msgs.appendChild(typing);
+    scrollDown();
+
+    var result;
+    try {
+      result = answer(text, currentPageProduct);
+    } catch (e) {
+      result = {
+        text: "حصلت مشكلة صغيرة عندي. جرب تسأل بطريقة تانية.",
+        ask: true
+      };
+    }
+
+    setTimeout(function () {
+      typing.remove();
+      var askConfigured = !!(result.ask && String(ASK_OWNER_ENDPOINT || "").trim());
+      if (result.ask) {
+        result.text += "\n" + (askConfigured
+          ? "لحظة، السؤال ده مش عندي — هرجع لصاحب البراند وأرد عليك."
+          : "خدمة الأسئلة لصاحب البراند لسه مش متوصلة، فمش هأقدر أوصل سؤالك دلوقتي.");
+      }
+      var b = addBubble("b", result.text);
+      addActions(b, result.actions);
+      history.push({ r: "b", t: result.text });
+      saveHistory();
+      setChips(result.chips || chipsFor(currentPageProduct));
+
+      if (!askConfigured) {
+        setBusy(false);
+        try { input.focus({ preventScroll: true }); } catch (e) { }
+        return;
+      }
+
+      /* مسار "مش عندي": بنسأل صاحب البراند وبنستنى رده */
+      var thinking = el("div", "ta-msg ta-msg-b ta-typing", "<i></i><i></i><i></i>");
+      msgs.appendChild(thinking);
+      scrollDown();
+      askOwner(text).then(function (ownerAnswer) {
+        thinking.remove();
+        var reply;
+        reply = ownerAnswer
+          || (lastAskDelivered
+            ? "سؤالك وصل لصاحب البراند، وهيرد عليك هنا في الشات أول ما يشوفه."
+            : "مش عارف أوصل سؤالك لصاحب البراند دلوقتي. جرّب تسأل تاني بعد شوية.");
+        addBubble("b", reply);
+        history.push({ r: "b", t: reply });
+        saveHistory();
+        setChips([]);
+        setBusy(false);
+        try { input.focus({ preventScroll: true }); } catch (e) { }
+      });
+    }, 320 + Math.min(400, result.text.length * 4));
+  }
+
+  function openPanel() {
+    open = true;
+    panel.classList.add("ta-open");
+    panel.removeAttribute("aria-hidden");
+    fab.setAttribute("aria-expanded", "true");
+    fab.setAttribute("aria-label", "إغلاق مساعد الطوفان");
+    if (!msgs.childElementCount) {
+      var restored = loadHistory();
+      if (restored && restored.length) {
+        restored.forEach(function (m) { addBubble(m.r, m.t); });
+        setChips(chipsFor(currentPageProduct));
+      } else {
+        send("السلام عليكم");
+      }
+    }
+    scrollDown();
+    setTimeout(function () { try { input.focus({ preventScroll: true }); } catch (e) { } }, 220);
+  }
+
+  function closePanel() {
+    open = false;
+    panel.classList.remove("ta-open");
+    panel.setAttribute("aria-hidden", "true");
+    fab.setAttribute("aria-expanded", "false");
+    fab.setAttribute("aria-label", "مساعد الطوفان");
+  }
+
+  function build() {
+    var style = document.createElement("style");
+    style.id = "ta-styles";
+    style.textContent = CSS;
+    document.head.appendChild(style);
+
+    if (document.querySelector(".cta-bar")) document.body.classList.add("ta-has-bar");
+
+    fab = el("button", "ta-fab");
+    fab.type = "button";
+    fab.setAttribute("aria-expanded", "false");
+    fab.setAttribute("aria-label", "مساعد الطوفان");
+    fab.innerHTML =
+      '<svg class="ta-fab-chat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.4 8.9 8.9 0 0 1-3.9-.9L3 21l1.9-5.1a8.3 8.3 0 0 1-.9-3.9A8.4 8.4 0 0 1 12.5 3a8.4 8.4 0 0 1 8.5 8.5z"/>' +
+      '<circle cx="8.6" cy="11.6" r="1" fill="currentColor" stroke="none"/>' +
+      '<circle cx="12.5" cy="11.6" r="1" fill="currentColor" stroke="none"/>' +
+      '<circle cx="16.4" cy="11.6" r="1" fill="currentColor" stroke="none"/></svg>' +
+      '<span class="ta-fab-close" aria-hidden="true">×</span>';
+
+    panel = el("div", "ta-panel");
+    panel.id = "ta-panel";
+    panel.setAttribute("role", "dialog");
+    panel.setAttribute("aria-label", "مساعد الطوفان");
+    panel.setAttribute("aria-hidden", "true");
+    panel.setAttribute("dir", "rtl");
+
+    var head = el("div", "ta-head");
+    var headTxt = el("div", "ta-head-txt");
+    headTxt.appendChild(el("strong", null, "مساعد الطوفان"));
+    headTxt.appendChild(el("span", null, "ردود من بيانات الموقع — من غير اختراع"));
+    var close = el("button", "ta-close", "×");
+    close.type = "button";
+    close.setAttribute("aria-label", "إغلاق المساعد");
+    close.addEventListener("click", closePanel);
+    head.appendChild(el("span", "ta-dot"));
+    head.appendChild(headTxt);
+    head.appendChild(close);
+
+    msgs = el("div", "ta-msgs");
+    msgs.setAttribute("aria-live", "polite");
+    chipsRow = el("div", "ta-chips");
+
+    var form = el("form", "ta-form");
+    input = el("input", "ta-input");
+    input.type = "text";
+    input.id = "ta-input";
+    input.setAttribute("placeholder", "اكتب سؤالك…");
+    input.setAttribute("aria-label", "سؤالك للمساعد");
+    input.setAttribute("autocomplete", "off");
+    input.setAttribute("enterkeyhint", "send");
+    sendBtn = el("button", "ta-send");
+    sendBtn.type = "submit";
+    sendBtn.setAttribute("aria-label", "إرسال");
+    sendBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15"/><path d="M13 6l6 6-6 6"/></svg>';
+    form.appendChild(input);
+    form.appendChild(sendBtn);
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      send(input.value);
+    });
+
+    panel.appendChild(head);
+    panel.appendChild(msgs);
+    panel.appendChild(chipsRow);
+    panel.appendChild(form);
+
+    fab.addEventListener("click", function () { if (open) closePanel(); else openPanel(); });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && open) closePanel();
+    });
+
+    document.body.appendChild(fab);
+    document.body.appendChild(panel);
+    setChips(chipsFor(currentPageProduct));
+  }
+
+  currentPageProduct = detectPageProduct();
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", build);
+  } else {
+    build();
+  }
+})();
