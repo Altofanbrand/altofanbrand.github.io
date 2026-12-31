@@ -77,6 +77,10 @@ const CASES = [
   { c: "tone", q: "مش عارف أختار", want: "", lang: "ar" },
   { c: "tone", q: "تنصحني بإيه؟", want: "", lang: "ar" },
   { c: "tone", q: "محتار بين المحفظة وحاملة الكروت", want: "", lang: "ar" },
+  { c: "advice", q: "بحب الحاجات الترندي", want: "", lang: "ar" },
+  { c: "advice", q: "بحب الكلاسيك والأناقة", want: "", lang: "ar" },
+  { c: "advice", q: "أنا مش عارف خالص ساعدني انت", want: "", lang: "ar" },
+  { c: "advice", q: "أنهي أحسن المحفظة ولا الحاملة", want: "", lang: "ar" },
   { c: "tone", q: "شكرا", want: "", lang: "ar" },
   { c: "tone", q: "تمام", want: "", lang: "ar" },
   { c: "chat", q: "تمام", want: "", lang: "ar" },
@@ -90,8 +94,45 @@ const CASES = [
   { c: "en", q: "What are the dimensions of the card holder?", want: "10", lang: "en" },
   { c: "en", q: "Can I pay cash on delivery?", want: "", lang: "en" },
   { c: "en", q: "Do you deliver outside Egypt?", want: "", lang: "en" },
-  { c: "en", q: "how much for the wallet plus shipping", want: "420", lang: "en" }
-].filter((x) => !only || x.c === only);
+  { c: "en", q: "how much for the wallet plus shipping", want: "420", lang: "en" },
+  // --- the exact failures logged tonight: each must be gone ---
+  { c: "fail", q: "الكرته", want: "", lang: "ar", product: "card", page: "/card-holder.html" },
+  { c: "fail", q: "تمم شوفي الكراته", want: "", lang: "ar" },
+  { c: "fail", q: "وريني المحفظة", want: "", lang: "ar" },
+  { c: "fail", q: "افتحلي الكارت هولدر", want: "", lang: "ar" },
+  { c: "fail", q: "ومقاس الكرته والمحفظة مع بعض؟", want: "10", lang: "ar", product: "card", page: "/card-holder.html" },
+  { c: "fail", q: "طب يلا اطلبي", want: "", lang: "ar" },
+  { c: "fail", q: "عايزها", want: "", lang: "ar" },
+  { c: "fail", q: "تمام", want: "", lang: "ar" },
+  { c: "fail", q: "ماشي", want: "", lang: "ar" },
+  { c: "fail", q: "خلاص", want: "", lang: "ar" },
+  { c: "fail", q: "ليه", want: "", lang: "ar" },
+  { c: "fail", q: "ليه بتشوفه", want: "", lang: "ar" },
+  { c: "fail", q: "انت روحت لصاحب البراند إيه", want: "", lang: "ar" },
+  { c: "fail", q: "bakam el wallet", want: "380", lang: "ar" },
+  { c: "fail", q: "بكام المحفظة والتوصيل؟", want: "420", lang: "ar" },
+  // --- how Egyptians actually type on Facebook and WhatsApp ---
+  { c: "real", q: "عايز محفظه", want: "", lang: "ar" },
+  { c: "real", q: "محتاج حاملة كروت", want: "", lang: "ar" },
+  { c: "real", q: "بكام ده", want: "", lang: "ar" },
+  { c: "real", q: "غالي شويه", want: "", lang: "ar" },
+  { c: "real", q: "اصلي ده؟", want: "", lang: "ar" },
+  { c: "real", q: "مضمون؟", want: "", lang: "ar" },
+  { c: "real", q: "عندكو حاجه تانيه", want: "", lang: "ar" },
+  { c: "real", q: "فين المحل", want: "", lang: "ar" },
+  { c: "real", q: "انهي احسن", want: "", lang: "ar" },
+  { c: "real", q: "ايه احسن محفظه عندكو", want: "", lang: "ar" },
+  { c: "real", q: "ممكن اعرف السعر", want: "380", lang: "ar" },
+  { c: "real", q: "لو سمحت عايز اعرف المقاسات", want: "11", lang: "ar" },
+  { c: "real", q: "الكرته كام ومقاسها ايه", want: "220", lang: "ar", product: "card", page: "/card-holder.html" },
+  { c: "real", q: "بحب الحاجات البسيطه", want: "", lang: "ar" },
+  { c: "real", q: "انا بستعمل كروت بس", want: "", lang: "ar" },
+  { c: "real", q: "هي بتشيل فلوس", want: "", lang: "ar" },
+  { c: "real", q: "ينفع تشوفلي حاجه حلوه", want: "", lang: "ar" },
+  { c: "real", q: "3ayez a3raf el ma2asat", want: "11", lang: "ar" },
+  { c: "real", q: "😍😍", want: "", lang: "ar" },
+  { c: "real", q: "المحفظه الجلد دي بتعيش قد ايه", want: "", lang: "ar" }
+].filter((x) => !only || only.split(",").map((v) => v.trim()).indexOf(x.c) !== -1);
 
 const AR = /[\u0600-\u06FF]/;
 
@@ -115,10 +156,13 @@ async function worker() {
     let r;
     try { r = await ask(item.q, item); } catch (e) { r = { error: String(e.message || e) }; }
     results.push({ ...item, ...r });
+    if (DELAY) await new Promise((r2) => setTimeout(r2, DELAY));
     process.stderr.write(".");
   }
 }
-await Promise.all([worker(), worker(), worker()]);
+const CONC = Number(process.env.TA_CONC || 3);
+const DELAY = Number(process.env.TA_DELAY || 0);
+await Promise.all(Array.from({ length: CONC }, () => worker()));
 
 results.sort((a, b) => CASES.findIndex((x) => x.q === a.q) - CASES.findIndex((x) => x.q === b.q));
 
