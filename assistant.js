@@ -813,8 +813,8 @@
 
   var ORDER_TXT = {
     ar: {
-      start: "تمام، خليني أظبطهالك. تحب أنهي واحدة؟",
-      pick: "تحب أنهي واحدة؟",
+      start: "تمام، خليني أظبطهالك. تحب المحفظة الكلاسيك ولا حاملة الكروت؟",
+      pick: "تحب أنهي واحد: المحفظة الكلاسيك ولا حاملة الكروت؟",
       qty: "كام واحدة؟",
       name: "اسمك إيه؟",
       phone: "رقم الموبايل؟ (مصري: 010 أو 011 أو 012 أو 015 و11 رقم)",
@@ -843,8 +843,8 @@
       formChip: "لأ، هعمله بنفسي"
     },
     en: {
-      start: "Lovely, let me sort that for you. Which one would you like?",
-      pick: "Which one would you like?",
+      start: "Lovely, let me sort that for you. The classic wallet or the card holder?",
+      pick: "Which one: the classic wallet or the card holder?",
       qty: "How many?",
       name: "What's your name?",
       phone: "Your mobile number? (Egyptian mobile: 010, 011, 012 or 015 and 11 digits)",
@@ -878,10 +878,18 @@
 
   function orderReset() { ORDER.active = false; ORDER.step = ""; ORDER.data = null; }
 
+  /* كل الطرق اللي الزبون بيسمي بيها المنتجين — الكرته والكارت وحاملة الكروت كلهم واحد */
+  var CARD_ALIASES = ["كارت", "كارد", "كرت", "كرته", "كارته", "الكارت", "الكارد", "الكرت", "الكرته", "الكارته",
+    "كروت", "الكروت", "كارتون", "حاملة", "حامله", "الحاملة", "الحامله", "هولدر", "holder", "card", "cards",
+    "بطايق", "البطايق", "بطاقات", "حاملة الكروت", "حاملة كروت", "كارت هولدر", "كارد هولدر"];
+  var WALLET_ALIASES = ["محفظة", "محفظه", "المحفظة", "المحفظه", "محافظ", "المحافظ", "wallet", "بورتفوي",
+    "بورتفويه", "بورتفوليو", "كلاسيك", "classic", "بوك", "بورتفاي"];
+
   function orderPickProduct(text) {
     var t = norm(text);
-    if (has(t, words(["محفظة", "محافظ", "المحفظة", "wallet", "كلاسيك", "classic"]))) return P_WALLET;
-    if (has(t, words(["حاملة", "كروت", "كارت", "كارد", "holder", "الكروت", "بطايق"]))) return P_CARD;
+    /* الكروت الأول: «حاملة الكروت» فيها كلمة كروت ومش محفظة */
+    if (has(t, words(CARD_ALIASES))) return P_CARD;
+    if (has(t, words(WALLET_ALIASES))) return P_WALLET;
     return null;
   }
 
@@ -959,7 +967,14 @@
     setChips(chips || []);
   }
 
+  function pageProduct() {
+    if (currentPageProduct === "card") return P_CARD;
+    if (currentPageProduct === "wallet") return P_WALLET;
+    return null;
+  }
+
   function beginChatOrder(product) {
+    if (!product) product = pageProduct();
     var lang = currentLang;
     ORDER.active = true;
     ORDER.step = product ? "qty" : "product";
@@ -969,9 +984,12 @@
   }
 
   function startOrderFlow(lang) {
+    /* على صفحة منتج، المنتج معروف خلاص — مش بنسأل «تحب أنهي واحد» */
+    var pp = pageProduct();
     ORDER.active = true;
-    ORDER.step = "product";
-    ORDER.data = { product: null, qty: 0, name: "", phone: "", gov: "", address: "" };
+    ORDER.step = pp ? "qty" : "product";
+    ORDER.data = { product: pp || null, qty: 0, name: "", phone: "", gov: "", address: "" };
+    if (pp) return { text: ot(lang, "qty"), chips: ["1", "2", "3"] };
     return { text: ot(lang, "start"), chips: orderProductChips(lang) };
   }
 
@@ -986,9 +1004,7 @@
 
     if (ORDER.step === "product") {
       var p = orderPickProduct(text);
-      if (!p && (orderQty(text) || has(t, words(["اي حاجه", "أي حاجة", "اللي في الصفحه", "اللي في الصفحة", "ده", "دي", "اللي عندك"])))) {
-        p = currentPageProduct === "card" ? P_CARD : (currentPageProduct === "wallet" ? P_WALLET : null);
-      }
+      if (!p) p = pageProduct();
       if (!p) return { text: ot(lang, "pick"), chips: orderProductChips(lang) };
       ORDER.data.product = p;
       ORDER.step = "qty";

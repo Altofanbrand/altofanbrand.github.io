@@ -557,6 +557,32 @@ async function checkFunctional(cdp, sessionId) {
     assert(g, "AR/EN toggle switches the input", /Type your question/.test(toggled.ph || ""),
       JSON.stringify(toggled));
 
+    // ---- ordering flow: never ask "which one" twice, never ask it on a product page ----
+    const lastBot = `(() => { const m = document.querySelectorAll("#ta-panel .ta-msg-b");
+      return m.length ? m[m.length - 1].textContent.trim() : ""; })()`;
+    const sayIt = async (t) => {
+      await evaluate(cdp, sessionId, `(() => { const i = document.getElementById('ta-input');
+        i.value = ${JSON.stringify(t)}; i.form.requestSubmit(); return true; })()`);
+      await sleep(950);
+      return evaluate(cdp, sessionId, lastBot);
+    };
+
+    if (page.name === "home") {
+      const first = await sayIt("عايز أطلب");
+      assert(g, "home: starting an order offers the two products",
+        /المحفظة الكلاسيك ولا حاملة الكروت/.test(first), first.slice(0, 90));
+      const afterAlias = await sayIt("الكرته");
+      assert(g, "home: «الكرته» picks the card holder", /كام واحدة/.test(afterAlias), afterAlias.slice(0, 90));
+      assert(g, "home: «الكرته» is never answered with a second which-one",
+        !/أنهي واحد/.test(afterAlias), afterAlias.slice(0, 90));
+    } else {
+      const first = await sayIt("عايز أطلب");
+      assert(g, page.name + ": an order never asks which product",
+        !/أنهي واحد/.test(first), first.slice(0, 90));
+      assert(g, page.name + ": an order goes straight to the quantity",
+        /كام واحدة/.test(first), first.slice(0, 90));
+    }
+
     // a visitor who hits the rate limit must get a line about themselves, never a
     // false claim that the owner cannot be reached
     if (page.name === "wallet") {
@@ -627,8 +653,12 @@ console.log(`worker price checks: ${TESTKEY ? "on (silent test key)" : "SKIPPED 
 if (INJECT) console.log(`injected CSS: ${INJECT}`);
 console.log("");
 
-await checkStatic();
-await checkWorker();
+if (BASE.startsWith("http")) {
+  await checkStatic();
+  await checkWorker();
+} else {
+  skip("1-2-5-8 remote checks", "running against local files");
+}
 
 const { cdp, sessionId, proc, dir } = await launch();
 try {

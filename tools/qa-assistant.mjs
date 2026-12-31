@@ -58,6 +58,10 @@ const CASES = [
   { c: "order", q: "لو عايز اكتب اسمي على المحفظة؟", want: "", lang: "ar" },
   { c: "order", q: "ممكن اجي اشوفها قبل ما اشتري؟", want: "", lang: "ar" },
   // --- typos, franco ---
+  { c: "alias", q: "الكرته بكام؟", want: "220", lang: "ar" },
+  { c: "alias", q: "عايز الكارت هولدر", want: "", lang: "ar" },
+  { c: "alias", q: "بورتفوي جلد بكام؟", want: "380", lang: "ar" },
+  { c: "alias", q: "الكرته مقاسها كام؟", want: "10", lang: "ar" },
   { c: "typo", q: "bekam el ma7faza?", want: "380", lang: "ar" },
   { c: "typo", q: "el se3r kam", want: "380", lang: "ar" },
   { c: "typo", q: "bakam el wallet", want: "380", lang: "ar" },
