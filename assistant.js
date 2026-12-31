@@ -40,7 +40,14 @@
       ["الخياطة", "خياطة ظاهرة على الأطراف"],
       ["الإغلاق", "بدون إغلاق — فتح بسيط"]
     ],
-    sizeNote: "حجمها مناسب للجيب"
+    sizeNote: "حجمها مناسب للجيب",
+    nameEn: "Classic natural-leather wallet",
+    shortEn: "Classic wallet",
+    colorEn: "brown (أسمر)",
+    descEn: "A classic wallet in natural leather, 5 slots: four for cards plus a clear ID window, and a note pocket. Pocket-sized, and the leather takes on a nicer colour with use.",
+    featuresEn: ["Note pocket","5 slots: 4 for cards + a clear ID window","Natural leather with visible edge stitching","Pocket-sized"],
+    specEn: [["Leather","Natural leather"],["Stitching","Visible edge stitching"],["Closure","No closure — a simple fold"]],
+    sizeNoteEn: "pocket-sized"
   };
 
   var P_CARD = {
@@ -63,7 +70,14 @@
       ["الخياطة", "خياطة ظاهرة على الأطراف"],
       ["الإغلاق", "بدون إغلاق — فتح مباشر"]
     ],
-    sizeNote: "رفيعة وبتدخل في جيب البنطلون"
+    sizeNote: "رفيعة وبتدخل في جيب البنطلون",
+    nameEn: "Natural-leather card holder",
+    shortEn: "Card holder",
+    colorEn: "brown (أسمر)",
+    descEn: "A natural-leather card holder with 6 slots (3 on each side) and a middle pocket for cash and papers. Slim, slips into a trouser pocket, and the edge stitching keeps its shape.",
+    featuresEn: ["6 card slots (3 on each side)","Middle pocket for cash and papers","Natural leather with visible edge stitching","Slim, slips into a trouser pocket"],
+    specEn: [["Leather","Natural leather"],["Stitching","Visible edge stitching"],["Closure","No closure — opens directly"]],
+    sizeNoteEn: "slim, slips into a trouser pocket"
   };
 
   var PRODUCTS = [P_WALLET, P_CARD];
@@ -198,6 +212,41 @@
     help: words(["مساعدة", "ساعدني", "help", "بتعرف", "تعمل"])
   };
 
+  /* كلمات إنجليزي للفهم — نفس النوايا */
+  (function () {
+    var extra = {
+      price: ["price", "prices", "cost", "how much", "total", "egp"],
+      material: ["leather", "genuine", "material", "real"],
+      color: ["color", "colour", "colors", "colours", "brown", "black"],
+      pockets: ["pocket", "pockets", "slots", "slot", "cards", "cash", "notes"],
+      size: ["size", "sizes", "dimensions", "cm", "centimetres", "centimeters", "big", "small", "slim", "thin"],
+      shipping: ["shipping", "delivery", "deliver", "ship", "courier"],
+      duration: ["days", "how long", "when", "arrive", "arrives"],
+      payment: ["payment", "pay", "cash on delivery", "cod", "instapay", "installments"],
+      warranty: ["warranty", "guarantee", "return", "returns", "exchange", "refund", "defect"],
+      order: ["order", "buy", "purchase", "checkout", "form"],
+      bulk: ["discount", "wholesale", "bulk", "offer", "offers"],
+      contact: ["whatsapp", "phone", "number", "contact", "call"],
+      place: ["shop", "store", "address", "location", "where", "branch"],
+      about: ["brand", "about", "who"],
+      stock: ["stock", "available", "availability"],
+      catalogue: ["products", "catalogue", "catalog", "models", "types"],
+      greet: ["hello", "hi", "hey", "good morning", "good evening"],
+      thanks: ["thanks", "thank you", "cheers"],
+      help: ["help", "what can you do"]
+    };
+    Object.keys(extra).forEach(function (k) {
+      if (K[k]) K[k] = K[k].concat(words(extra[k]));
+    });
+  })();
+
+  function detectLang(raw) {
+    var t = String(raw || "");
+    if (/[\u0600-\u06FF]/.test(t)) return "ar";
+    if (/[A-Za-z]/.test(t)) return "en";
+    return "";
+  }
+
   function detectProducts(text, ctx) {
     var wantWallet = has(text, words(["محفظة", "محافظ", "المحفظة", "wallet", "كلاسيك", "classic"]));
     var wantCard = has(text, words(["حاملة", "كروت", "كارد", "holder", "بطايق", "الكروت"]));
@@ -223,36 +272,89 @@
 
   /* ===================== 3) الردود ===================== */
 
-  function orderActions(products) {
+  /* نصوص الواجهة ومسار "مش عندي" في اللغتين */
+  var T = {
+    ar: {
+      title: "مساعد الطوفان",
+      sub: "ردود من بيانات الموقع — من غير اختراع",
+      ph: "اكتب سؤالك…",
+      send: "إرسال",
+      close: "إغلاق المساعد",
+      open: "مساعد الطوفان",
+      toggle: "EN",
+      toggleLabel: "التبديل للإنجليزي",
+      greetChip: "السلام عليكم",
+      askMoment: "لحظة، السؤال ده مش عندي — هرجع لصاحب البراند وأرد عليك.",
+      askPending: "سؤالك وصل لصاحب البراند، وهيرد عليك هنا في الشات أول ما يشوفه.",
+      askDown: "مش عارف أوصل سؤالك لصاحب البراند دلوقتي. جرّب تسأل تاني بعد شوية.",
+      askOff: "خدمة الأسئلة لصاحب البراند لسه مش متوصلة، فمش هأقدر أوصل سؤالك دلوقتي.",
+      err: "حصلت مشكلة صغيرة عندي. جرب تسأل بطريقة تانية."
+    },
+    en: {
+      title: "Altofan Assistant",
+      sub: "Answers from the site's own data — nothing invented",
+      ph: "Type your question…",
+      send: "Send",
+      close: "Close assistant",
+      open: "Altofan Assistant",
+      toggle: "عربي",
+      toggleLabel: "Switch to Arabic",
+      greetChip: "Hello",
+      askMoment: "One moment — I don't have this one. Let me check with the brand owner and get back to you.",
+      askPending: "Your question reached the brand owner. He'll reply here as soon as he sees it.",
+      askDown: "I can't reach the brand owner right now. Try again in a little while.",
+      askOff: "The question service to the brand owner isn't connected yet, so I can't pass your question on right now.",
+      err: "Something went wrong on my side. Try rephrasing your question."
+    }
+  };
+
+  function pick(lang, ar, en) { return lang === "en" ? en : ar; }
+  function moneyIn(lang, n) { return lang === "en" ? (n + " EGP") : (n + " ج.م"); }
+  function pName(p, lang) { return lang === "en" ? p.nameEn : p.name; }
+  function pShort(p, lang) { return lang === "en" ? p.shortEn : p.short; }
+  function pDesc(p, lang) { return lang === "en" ? p.descEn : p.desc; }
+  function pFeatures(p, lang) { return lang === "en" ? p.featuresEn : p.features; }
+  function pSpec(p, lang) { return lang === "en" ? p.specEn : p.spec; }
+  function pSize(p, lang) { return lang === "en" ? p.sizeNoteEn : p.sizeNote; }
+  function pColor(p, lang) { return lang === "en" ? p.colorEn : p.color; }
+  function shipCost(lang) { return moneyIn(lang, SHOP.shipping); }
+  function withShip(p, lang) { return moneyIn(lang, p.price + SHOP.shipping); }
+
+  function orderActions(products, lang) {
     var acts = [];
     for (var i = 0; i < products.length && i < 2; i++) {
       var p = products[i];
-      if (isCurrentPage(p)) acts.push({ label: "افتح فورم " + p.short, act: "order" });
-      else acts.push({ label: "اطلب " + p.short, href: p.page + "#order" });
+      if (isCurrentPage(p)) acts.push({ label: pick(lang, "افتح فورم " + p.short, "Open the order form"), act: "order" });
+      else acts.push({ label: pick(lang, "اطلب " + p.short, "Order the " + p.shortEn.toLowerCase()), href: p.page + "#order" });
     }
     return acts;
   }
 
-  function productActions(products) {
+  function productActions(products, lang) {
     var acts = [];
     for (var i = 0; i < products.length && i < 2; i++) {
       var p = products[i];
-      if (!isCurrentPage(p)) acts.push({ label: "شوف " + p.short, href: p.page });
+      if (!isCurrentPage(p)) acts.push({ label: pick(lang, "شوف " + p.short, "See the " + p.shortEn.toLowerCase()), href: p.page });
     }
     return acts;
   }
 
-  function chipsFor(pageProduct) {
-    var chips = ["الأسعار كام؟", "الجلد طبيعي؟", "الشحن بكام؟"];
-    if (pageProduct) chips.push("المقاسات إيه؟", "الضمان والاستبدال؟", "إزاي أطلب؟");
-    else chips.push("الفرق بين المحفظة وحاملة الكروت إيه؟", "إزاي أطلب؟");
-    return chips;
+  function chipsFor(pageProduct, lang) {
+    if (lang === "en") {
+      return pageProduct
+        ? ["Prices?", "Is it real leather?", "Shipping cost?", "Sizes?", "Warranty & exchange?", "How do I order?"]
+        : ["Prices?", "Is it real leather?", "Shipping cost?", "Wallet or card holder?", "How do I order?"];
+    }
+    return pageProduct
+      ? ["الأسعار كام؟", "الجلد طبيعي؟", "الشحن بكام؟", "المقاسات إيه؟", "الضمان والاستبدال؟", "إزاي أطلب؟"]
+      : ["الأسعار كام؟", "الجلد طبيعي؟", "الشحن بكام؟", "الفرق بين المحفظة وحاملة الكروت إيه؟", "إزاي أطلب؟"];
   }
 
-  function answer(raw, pageProduct) {
+  function answer(raw, pageProduct, lang) {
     var text = norm(raw);
     var products = detectProducts(text, pageProduct);
     var qty = quantities(text);
+    var L = lang === "en" ? "en" : "ar";
 
     var fShip = has(text, K.shipping);
     var fDur = has(text, K.duration);
@@ -260,39 +362,48 @@
     /* --- تحية --- */
     if (has(text, K.greet) && !fShip && !has(text, K.price) && text.split(" ").length <= 4) {
       return {
-        text: "أهلًا، أنا مساعد الطوفان. أسألني عن المحافظ وحاملة الكروت: الأسعار، الجلد، المقاسات، الشحن، أو إزاي تطلب.",
-        chips: chipsFor(pageProduct)
+        text: pick(L,
+          "أهلًا، أنا مساعد الطوفان. أسألني عن المحافظ وحاملة الكروت: الأسعار، الجلد، المقاسات، الشحن، أو إزاي تطلب.",
+          "Hi, I'm the Altofan assistant. Ask me about the wallets and card holders: prices, leather, sizes, shipping, or how to order."),
+        chips: chipsFor(pageProduct, L)
       };
     }
 
     /* --- شكر --- */
     if (has(text, K.thanks) && text.split(" ").length <= 4) {
-      return { text: "العفو، لو حابب تعرف حاجة تانية عن المنتجات أنا هنا.", chips: chipsFor(pageProduct) };
+      return {
+        text: pick(L, "العفو، لو حابب تعرف حاجة تانية عن المنتجات أنا هنا.", "You're welcome. Ask me anything else about the products."),
+        chips: chipsFor(pageProduct, L)
+      };
     }
 
     /* --- الدفع --- */
     if (has(text, K.payment) && !fShip) {
       return {
-        text: "طريقة الدفع مش مكتوبة على الموقع، ومش هألفها.",
-        ask: true,
-        chips: []
+        text: pick(L,
+          "طريقة الدفع مش مكتوبة على الموقع، ومش هألفها.",
+          "The payment method isn't stated on the site, and I won't make one up."),
+        ask: true, chips: []
       };
     }
 
     /* --- الضمان والاستبدال --- */
     if (has(text, K.warranty)) {
       return {
-        text: "في ضمان " + SHOP.warrantyMonths + " شهور، والاستبدال خلال " + SHOP.exchangeDays + " أيام من الاستلام. لو حصلت أي مشكلة، كلمنا على الرقم اللي في آخر الصفحة وأحنا نظبطها.",
-        chips: ["إزاي أطلب؟", "الشحن بكام؟"]
+        text: pick(L,
+          "في ضمان " + SHOP.warrantyMonths + " شهور، والاستبدال خلال " + SHOP.exchangeDays + " أيام من الاستلام. لو حصلت أي مشكلة، كلمنا على الرقم اللي في آخر الصفحة وأحنا نظبطها.",
+          "There's a " + SHOP.warrantyMonths + "-month warranty, and exchange within " + SHOP.exchangeDays + " days of receiving it. If anything's wrong, call the number at the bottom of the page and we'll sort it out."),
+        chips: pick(L, ["إزاي أطلب؟", "الشحن بكام؟"], ["How do I order?", "Shipping cost?"])
       };
     }
 
     /* --- الشحن: المدة --- */
     if (fShip && fDur) {
       return {
-        text: "التوصيل " + money(SHOP.shipping) + " لأي مكان. أما مدة التوصيل بالأيام فمش مكتوبة على الموقع، ومش هخمّنها.",
-        ask: true,
-        chips: []
+        text: pick(L,
+          "التوصيل " + shipCost(L) + " لأي مكان. أما مدة التوصيل بالأيام فمش مكتوبة على الموقع، ومش هخمّنها.",
+          "Delivery is " + shipCost(L) + " anywhere. The delivery time in days isn't stated on the site, and I won't guess it."),
+        ask: true, chips: []
       };
     }
 
@@ -301,35 +412,44 @@
       var lines = [];
       for (var i = 0; i < products.length; i++) {
         var p = products[i];
-        lines.push("• " + p.short + ": " + money(p.price) + " + " + money(SHOP.shipping) + " توصيل = " + money(withShipping(p)));
+        lines.push(pick(L, "• ", "• ") + pShort(p, L) + ": " + moneyIn(L, p.price) + " + " + shipCost(L) + " " + pick(L, "توصيل", "delivery") + " = " + withShip(p, L));
       }
       return {
-        text: "التوصيل " + money(SHOP.shipping) + " لأي مكان، وبيتحسب مرة واحدة على الطلب.\n" + lines.join("\n"),
-        actions: orderActions(products),
-        chips: ["إزاي أطلب؟", "الضمان والاستبدال؟"]
+        text: pick(L,
+          "التوصيل " + shipCost(L) + " لأي مكان، وبيتحسب مرة واحدة على الطلب.\n",
+          "Delivery is " + shipCost(L) + " anywhere, charged once per order.\n") + lines.join("\n"),
+        actions: orderActions(products, L),
+        chips: pick(L, ["إزاي أطلب؟", "الضمان والاستبدال؟"], ["How do I order?", "Warranty & exchange?"])
       };
     }
 
     /* --- المقاسات --- */
     if (has(text, K.size)) {
       var parts = [];
-      for (var j = 0; j < products.length; j++) parts.push(products[j].short + " — " + products[j].sizeNote);
+      for (var j = 0; j < products.length; j++) parts.push(pShort(products[j], L) + " — " + pSize(products[j], L));
       return {
-        text: "المقاسات بالسنتيمتر مش مكتوبة على الموقع، فمش هخترع أرقام. المكتوب: " + parts.join("، و") + ".",
-        ask: true,
-        chips: []
+        text: pick(L,
+          "المقاسات بالسنتيمتر مش مكتوبة على الموقع، فمش هخترع أرقام. المكتوب: " + parts.join("، و") + ".",
+          "Sizes in centimetres aren't on the site, so I won't invent numbers. What's stated: " + parts.join("; ") + "."),
+        ask: true, chips: []
       };
     }
 
     /* --- اللون --- */
     if (has(text, K.color)) {
       var colors = {};
-      for (var c = 0; c < products.length; c++) colors[products[c].color] = 1;
+      for (var c = 0; c < products.length; c++) colors[pColor(products[c], L)] = 1;
       var ct = products.length === 1
-        ? "اللون المتاح في " + products[0].short + ": " + products[0].color + "."
-        : "اللون المتاح في المنتجين: " + Object.keys(colors).join(" و") + ".";
-      ct += " مفيش ألوان تانية مكتوبة على الموقع.";
-      return { text: ct, actions: orderActions(products), chips: ["الأسعار كام؟", "الجلد طبيعي؟"] };
+        ? pick(L, "اللون المتاح في " + pShort(products[0], L) + ": " + pColor(products[0], L) + ".",
+          "Available colour on the " + pShort(products[0], L).toLowerCase() + ": " + pColor(products[0], L) + ".")
+        : pick(L, "اللون المتاح في المنتجين: " + Object.keys(colors).join(" و") + ".",
+          "Available colour on both: " + Object.keys(colors).join(", ") + ".");
+      ct += pick(L, " مفيش ألوان تانية مكتوبة على الموقع.", " No other colours are listed on the site.");
+      return {
+        text: ct,
+        actions: orderActions(products, L),
+        chips: pick(L, ["الأسعار كام؟", "الجلد طبيعي؟"], ["Prices?", "Is it real leather?"])
+      };
     }
 
     /* --- الجيوب والتفاصيل --- */
@@ -337,34 +457,53 @@
       var pl = [];
       for (var k = 0; k < products.length; k++) {
         var pr = products[k];
-        pl.push(pr.short + " (" + money(pr.price) + "):\n- " + pr.features.join("\n- "));
+        pl.push(pShort(pr, L) + " (" + moneyIn(L, pr.price) + "):\n- " + pFeatures(pr, L).join("\n- "));
       }
-      return { text: pl.join("\n\n"), actions: productActions(products), chips: ["الأسعار كام؟", "إزاي أطلب؟"] };
+      return {
+        text: pl.join("\n\n"),
+        actions: productActions(products, L),
+        chips: pick(L, ["الأسعار كام؟", "إزاي أطلب؟"], ["Prices?", "How do I order?"])
+      };
     }
 
     /* --- الجلد والخامة --- */
     if (has(text, K.material)) {
-      var mt = "أيوه، المنتج من الجلد الطبيعي. الخياطة ظاهرة على الأطراف، والإغلاق بدون إغلاق — فتح بسيط في المحفظة وفتح مباشر في حاملة الكروت.";
-      if (products.length === 1) mt = "أيوه، " + products[0].short + " من الجلد الطبيعي، والخياطة ظاهرة على الأطراف. الإغلاق: " + products[0].spec[2][1] + ".";
-      return { text: mt, actions: productActions(products), chips: ["الأسعار كام؟", "المقاسات إيه؟"] };
+      var mt = pick(L,
+        "أيوه، المنتج من الجلد الطبيعي. الخياطة ظاهرة على الأطراف، والإغلاق بدون إغلاق — فتح بسيط في المحفظة وفتح مباشر في حاملة الكروت.",
+        "Yes, it's natural leather. Visible stitching on the edges, and no closure — a simple fold on the wallet, a direct opening on the card holder.");
+      if (products.length === 1) {
+        mt = pick(L,
+          "أيوه، " + pShort(products[0], L) + " من الجلد الطبيعي، والخياطة ظاهرة على الأطراف. الإغلاق: " + pSpec(products[0], L)[2][1] + ".",
+          "Yes, the " + pShort(products[0], L).toLowerCase() + " is natural leather with visible edge stitching. Closure: " + pSpec(products[0], L)[2][1].replace("No closure — ", "") + ".");
+      }
+      return {
+        text: mt,
+        actions: productActions(products, L),
+        chips: pick(L, ["الأسعار كام؟", "المقاسات إيه؟"], ["Prices?", "Sizes?"])
+      };
     }
 
     /* --- خصم / كمية --- */
     if (has(text, K.bulk)) {
-      var bt = "خصومات الكمية مش مكتوبة على الموقع، فمش هأكدلك خصم من عندي. ";
+      var bt = pick(L,
+        "خصومات الكمية مش مكتوبة على الموقع، فمش هأكدلك خصم من عندي. ",
+        "Volume discounts aren't on the site, so I won't promise you one. ");
       if (qty > 1 && products.length === 1) {
-        bt += "لو طلبت " + qty + " من " + products[0].short + ": " + qty + " × " + money(products[0].price) + " = " + money(qty * products[0].price) + "، + " + money(SHOP.shipping) + " توصيل = " + money(qty * products[0].price + SHOP.shipping) + ". ";
+        bt += pick(L,
+          "لو طلبت " + qty + " من " + pShort(products[0], L) + ": " + qty + " × " + moneyIn(L, products[0].price) + " = " + moneyIn(L, qty * products[0].price) + "، + " + shipCost(L) + " توصيل = " + moneyIn(L, qty * products[0].price + SHOP.shipping) + ".",
+          "For " + qty + " × " + pShort(products[0], L).toLowerCase() + ": " + qty + " × " + moneyIn(L, products[0].price) + " = " + moneyIn(L, qty * products[0].price) + ", + " + shipCost(L) + " delivery = " + moneyIn(L, qty * products[0].price + SHOP.shipping) + ".");
       }
-      bt += "";
       return { text: bt, ask: true, chips: [] };
     }
 
     /* --- الطلب --- */
     if (has(text, K.order)) {
       return {
-        text: "الطلب من الموقع نفسه: املا الفورم بالاسم، رقم التليفون، المحافظة/المنطقة، العنوان بالتفصيل، والكمية. الإجمالي بيظهر لوحده (سعر المنتج + " + money(SHOP.shipping) + " توصيل)، وبعدها اضغط «أرسل الطلب».",
-        actions: orderActions(products),
-        chips: ["الشحن بكام؟", "الضمان والاستبدال؟"]
+        text: pick(L,
+          "الطلب من الموقع نفسه: املا الفورم بالاسم، رقم التليفون، المحافظة/المنطقة، العنوان بالتفصيل، والكمية. الإجمالي بيظهر لوحده (سعر المنتج + " + shipCost(L) + " توصيل)، وبعدها اضغط «أرسل الطلب».",
+          "Ordering is on the site itself: fill in the form with your name, phone, governorate/area, full address and quantity. The total appears on its own (product price + " + shipCost(L) + " delivery), then tap «Send order»."),
+        actions: orderActions(products, L),
+        chips: pick(L, ["الشحن بكام؟", "الضمان والاستبدال؟"], ["Shipping cost?", "Warranty & exchange?"])
       };
     }
 
@@ -372,73 +511,93 @@
     if (has(text, K.price) || qty) {
       var pt;
       if (products.length === 2) {
-        pt = "الأسعار: " + P_WALLET.short + " " + money(P_WALLET.price) + "، و" + P_CARD.short + " " + money(P_CARD.price) + ". والتوصيل " + money(SHOP.shipping) + " لأي مكان.";
+        pt = pick(L,
+          "الأسعار: " + pShort(P_WALLET, L) + " " + moneyIn(L, P_WALLET.price) + "، و" + pShort(P_CARD, L) + " " + moneyIn(L, P_CARD.price) + ". والتوصيل " + shipCost(L) + " لأي مكان.",
+          "Prices: " + pShort(P_WALLET, L) + " " + moneyIn(L, P_WALLET.price) + ", " + pShort(P_CARD, L) + " " + moneyIn(L, P_CARD.price) + ". Delivery is " + shipCost(L) + " anywhere.");
       } else {
         var one = products[0];
-        pt = one.short + " بـ " + money(one.price) + "، والتوصيل " + money(SHOP.shipping) + " لأي مكان — يعني الإجمالي " + money(withShipping(one)) + ".";
+        pt = pick(L,
+          pShort(one, L) + " بـ " + moneyIn(L, one.price) + "، والتوصيل " + shipCost(L) + " لأي مكان — يعني الإجمالي " + withShip(one, L) + ".",
+          "The " + pShort(one, L).toLowerCase() + " is " + moneyIn(L, one.price) + ", delivery " + shipCost(L) + " anywhere — so " + withShip(one, L) + " in total.");
         if (qty > 1) {
-          pt += "\nلو " + qty + " قطع: " + qty + " × " + money(one.price) + " = " + money(qty * one.price) + "، + " + money(SHOP.shipping) + " توصيل = " + money(qty * one.price + SHOP.shipping) + ".";
+          pt += pick(L,
+            "\nلو " + qty + " قطع: " + qty + " × " + moneyIn(L, one.price) + " = " + moneyIn(L, qty * one.price) + "، + " + shipCost(L) + " توصيل = " + moneyIn(L, qty * one.price + SHOP.shipping) + ".",
+            "\nFor " + qty + ": " + qty + " × " + moneyIn(L, one.price) + " = " + moneyIn(L, qty * one.price) + ", + " + shipCost(L) + " delivery = " + moneyIn(L, qty * one.price + SHOP.shipping) + ".");
         }
       }
-      return { text: pt, actions: orderActions(products), chips: ["إزاي أطلب؟", "الشحن بكام؟"] };
+      return {
+        text: pt,
+        actions: orderActions(products, L),
+        chips: pick(L, ["إزاي أطلب؟", "الشحن بكام؟"], ["How do I order?", "Shipping cost?"])
+      };
     }
 
     /* --- المتاح --- */
     if (has(text, K.stock)) {
       return {
-        text: "الكمية المتاحة مش مكتوبة على الموقع.",
-        ask: true,
-        chips: []
+        text: pick(L, "الكمية المتاحة مش مكتوبة على الموقع.", "Stock levels aren't shown on the site."),
+        ask: true, chips: []
       };
     }
 
     /* --- المكان / المحل --- */
     if (has(text, K.place)) {
       return {
-        text: "عنوان المحل أو مكان الاستلام مش مكتوب على الموقع، فمش هألفه.",
-        ask: true,
-        chips: []
+        text: pick(L,
+          "عنوان المحل أو مكان الاستلام مش مكتوب على الموقع، فمش هألفه.",
+          "The shop address or pickup point isn't on the site, so I won't guess it."),
+        ask: true, chips: []
       };
     }
 
     /* --- البراند --- */
     if (has(text, K.about)) {
       return {
-        text: SHOP.brand + " — محافظ وحاملة كروت من الجلد الطبيعي. " + SHOP.tagline + ". عندنا موديلين دلوقتي: " + P_WALLET.short + " بـ " + money(P_WALLET.price) + "، و" + P_CARD.short + " بـ " + money(P_CARD.price) + ".",
-        actions: productActions(PRODUCTS),
-        chips: ["الأسعار كام؟", "الجلد طبيعي؟"]
+        text: pick(L,
+          SHOP.brand + " — محافظ وحاملة كروت من الجلد الطبيعي. " + SHOP.tagline + ". عندنا موديلين دلوقتي: " + pShort(P_WALLET, L) + " بـ " + moneyIn(L, P_WALLET.price) + "، و" + pShort(P_CARD, L) + " بـ " + moneyIn(L, P_CARD.price) + ".",
+          "Altofan — wallets and card holders in natural leather. «Elegance in your pocket, with an Egyptian soul.» Two models right now: " + pShort(P_WALLET, L) + " at " + moneyIn(L, P_WALLET.price) + ", " + pShort(P_CARD, L) + " at " + moneyIn(L, P_CARD.price) + "."),
+        actions: productActions(PRODUCTS, L),
+        chips: pick(L, ["الأسعار كام؟", "الجلد طبيعي؟"], ["Prices?", "Is it real leather?"])
       };
     }
 
     /* --- كل المنتجات --- */
     if (has(text, K.catalogue) && !has(text, K.price)) {
       return {
-        text: "عندنا دلوقتي حاجتين:\n1) " + P_WALLET.name + " — " + money(P_WALLET.price) + ". " + P_WALLET.desc + "\n\n2) " + P_CARD.name + " — " + money(P_CARD.price) + ". " + P_CARD.desc,
-        actions: productActions(PRODUCTS).concat([orderActions(PRODUCTS)[0]]),
-        chips: ["الشحن بكام؟", "إزاي أطلب؟"]
+        text: pick(L,
+          "عندنا دلوقتي حاجتين:\n1) " + pName(P_WALLET, L) + " — " + moneyIn(L, P_WALLET.price) + ". " + pDesc(P_WALLET, L) + "\n\n2) " + pName(P_CARD, L) + " — " + moneyIn(L, P_CARD.price) + ". " + pDesc(P_CARD, L),
+          "Two things right now:\n1) " + pName(P_WALLET, L) + " — " + moneyIn(L, P_WALLET.price) + ". " + pDesc(P_WALLET, L) + "\n\n2) " + pName(P_CARD, L) + " — " + moneyIn(L, P_CARD.price) + ". " + pDesc(P_CARD, L)),
+        actions: productActions(PRODUCTS, L).concat([orderActions(PRODUCTS, L)[0]]),
+        chips: pick(L, ["الشحن بكام؟", "إزاي أطلب؟"], ["Shipping cost?", "How do I order?"])
       };
     }
 
     /* --- مساعدة --- */
     if (has(text, K.help)) {
       return {
-        text: "أقدر أساعدك في: الأسعار، الجلد والخياطة، الجيوب، المقاسات، الشحن، الضمان والاستبدال، وإزاي تطلب. اسألني بأي صيغة.",
-        chips: chipsFor(pageProduct)
+        text: pick(L,
+          "أقدر أساعدك في: الأسعار، الجلد والخياطة، الجيوب، المقاسات، الشحن، الضمان والاستبدال، وإزاي تطلب. اسألني بأي صيغة.",
+          "I can help with prices, leather and stitching, pockets, sizes, shipping, warranty and exchange, and how to order. Ask in any wording."),
+        chips: chipsFor(pageProduct, L)
       };
     }
 
     /* --- التواصل --- */
     if (has(text, K.contact)) {
       return {
-        text: "التواصل مع صاحب البراند على واتساب — الرقم مكتوب في آخر الصفحة. أو سيب طلبك في الفورم وهنكلمك.",
-        actions: orderActions(products),
-        chips: ["الأسعار كام؟", "إزاي أطلب؟"]
+        text: pick(L,
+          "التواصل مع صاحب البراند على واتساب — الرقم مكتوب في آخر الصفحة. أو سيب طلبك في الفورم وهنكلمك.",
+          "Reach the brand owner on WhatsApp — the number is at the bottom of the page. Or leave your order in the form and we'll call you."),
+        actions: orderActions(products, L),
+        chips: pick(L, ["الأسعار كام؟", "إزاي أطلب؟"], ["Prices?", "How do I order?"])
       };
     }
 
-    /* --- مفيش إجابة في بيانات الموقع: نوديه لواتساب بسؤاله جاهز --- */
+    /* --- مفيش إجابة في بيانات الموقع: نسأل صاحب البراند --- */
     return {
-      text: "المعلومة دي مش موجودة في بيانات الموقع، ومش هألفها.",
+      text: pick(L,
+        "المعلومة دي مش موجودة في بيانات الموقع، ومش هألفها.",
+        "That isn't in the site's data, and I won't make it up."),
       ask: true,
       chips: []
     };
@@ -484,6 +643,9 @@
     ".ta-head-txt{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}",
     ".ta-head-txt strong{font-size:.95rem;font-weight:800;color:#e7cf9d}",
     ".ta-head-txt span{font-size:.68rem;color:#a99a83;line-height:1.3}",
+    ".ta-toggle{flex:none;height:30px;padding:0 11px;border-radius:9px;border:1px solid rgba(201,164,92,.45);",
+    "background:rgba(201,164,92,.08);color:#e7cf9d;font-size:.72rem;font-weight:800;cursor:pointer;font-family:inherit;line-height:1}",
+    ".ta-toggle:hover{background:rgba(201,164,92,.18)}",
     ".ta-close{flex:none;width:32px;height:32px;border-radius:10px;border:1px solid rgba(201,164,92,.3);",
     "background:transparent;color:#e7cf9d;font-size:20px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}",
     ".ta-close:hover{background:rgba(201,164,92,.12)}",
@@ -537,9 +699,10 @@
     return n;
   }
 
-  var fab, panel, msgs, chipsRow, input, sendBtn;
+  var fab, panel, msgs, chipsRow, input, sendBtn, titleEl, subEl, toggleBtn;
   var open = false;
   var busy = false;
+  var currentLang = "ar";
   var history = [];
   var STORE_KEY = "ta_chat_v1";
 
@@ -623,9 +786,33 @@
     sendBtn.disabled = v;
   }
 
+  function setLang(lang) {
+    currentLang = lang === "en" ? "en" : "ar";
+    var t = T[currentLang];
+    if (panel) {
+      panel.setAttribute("dir", currentLang === "en" ? "ltr" : "rtl");
+      panel.setAttribute("aria-label", t.title);
+    }
+    if (titleEl) titleEl.textContent = t.title;
+    if (subEl) subEl.textContent = t.sub;
+    if (input) {
+      input.setAttribute("placeholder", t.ph);
+      input.setAttribute("aria-label", t.ph);
+    }
+    if (sendBtn) sendBtn.setAttribute("aria-label", t.send);
+    if (toggleBtn) {
+      toggleBtn.textContent = t.toggle;
+      toggleBtn.setAttribute("aria-label", t.toggleLabel);
+    }
+    if (fab) fab.setAttribute("aria-label", open ? t.close : t.open);
+    if (chipsRow && chipsRow.children.length) setChips(chipsFor(currentPageProduct, currentLang));
+  }
+
   function send(raw) {
     var text = String(raw || "").trim();
     if (!text || busy) return;
+    var detected = detectLang(text);
+    if (detected && detected !== currentLang) setLang(detected);
     input.value = "";
     addBubble("u", text);
     history.push({ r: "u", t: text });
@@ -637,10 +824,10 @@
 
     var result;
     try {
-      result = answer(text, currentPageProduct);
+      result = answer(text, currentPageProduct, currentLang);
     } catch (e) {
       result = {
-        text: "حصلت مشكلة صغيرة عندي. جرب تسأل بطريقة تانية.",
+        text: T[currentLang].err,
         ask: true
       };
     }
@@ -649,15 +836,13 @@
       typing.remove();
       var askConfigured = !!(result.ask && String(ASK_OWNER_ENDPOINT || "").trim());
       if (result.ask) {
-        result.text += "\n" + (askConfigured
-          ? "لحظة، السؤال ده مش عندي — هرجع لصاحب البراند وأرد عليك."
-          : "خدمة الأسئلة لصاحب البراند لسه مش متوصلة، فمش هأقدر أوصل سؤالك دلوقتي.");
+        result.text += "\n" + (askConfigured ? T[currentLang].askMoment : T[currentLang].askOff);
       }
       var b = addBubble("b", result.text);
       addActions(b, result.actions);
       history.push({ r: "b", t: result.text });
       saveHistory();
-      setChips(result.chips || chipsFor(currentPageProduct));
+      setChips(result.chips || chipsFor(currentPageProduct, currentLang));
 
       if (!askConfigured) {
         setBusy(false);
@@ -672,10 +857,7 @@
       askOwner(text).then(function (ownerAnswer) {
         thinking.remove();
         var reply;
-        reply = ownerAnswer
-          || (lastAskDelivered
-            ? "سؤالك وصل لصاحب البراند، وهيرد عليك هنا في الشات أول ما يشوفه."
-            : "مش عارف أوصل سؤالك لصاحب البراند دلوقتي. جرّب تسأل تاني بعد شوية.");
+        reply = ownerAnswer || (lastAskDelivered ? T[currentLang].askPending : T[currentLang].askDown);
         addBubble("b", reply);
         history.push({ r: "b", t: reply });
         saveHistory();
@@ -696,9 +878,9 @@
       var restored = loadHistory();
       if (restored && restored.length) {
         restored.forEach(function (m) { addBubble(m.r, m.t); });
-        setChips(chipsFor(currentPageProduct));
+        setChips(chipsFor(currentPageProduct, currentLang));
       } else {
-        send("السلام عليكم");
+        send(T[currentLang].greetChip);
       }
     }
     scrollDown();
@@ -742,14 +924,24 @@
 
     var head = el("div", "ta-head");
     var headTxt = el("div", "ta-head-txt");
-    headTxt.appendChild(el("strong", null, "مساعد الطوفان"));
-    headTxt.appendChild(el("span", null, "ردود من بيانات الموقع — من غير اختراع"));
+    titleEl = el("strong", null, T.ar.title);
+    subEl = el("span", null, T.ar.sub);
+    headTxt.appendChild(titleEl);
+    headTxt.appendChild(subEl);
+    toggleBtn = el("button", "ta-toggle", T.ar.toggle);
+    toggleBtn.type = "button";
+    toggleBtn.setAttribute("aria-label", T.ar.toggleLabel);
+    toggleBtn.addEventListener("click", function () {
+      setLang(currentLang === "ar" ? "en" : "ar");
+      try { input.focus({ preventScroll: true }); } catch (e) { }
+    });
     var close = el("button", "ta-close", "×");
     close.type = "button";
     close.setAttribute("aria-label", "إغلاق المساعد");
     close.addEventListener("click", closePanel);
     head.appendChild(el("span", "ta-dot"));
     head.appendChild(headTxt);
+    head.appendChild(toggleBtn);
     head.appendChild(close);
 
     msgs = el("div", "ta-msgs");
@@ -760,8 +952,8 @@
     input = el("input", "ta-input");
     input.type = "text";
     input.id = "ta-input";
-    input.setAttribute("placeholder", "اكتب سؤالك…");
-    input.setAttribute("aria-label", "سؤالك للمساعد");
+    input.setAttribute("placeholder", T.ar.ph);
+    input.setAttribute("aria-label", T.ar.ph);
     input.setAttribute("autocomplete", "off");
     input.setAttribute("enterkeyhint", "send");
     sendBtn = el("button", "ta-send");
@@ -787,7 +979,7 @@
 
     document.body.appendChild(fab);
     document.body.appendChild(panel);
-    setChips(chipsFor(currentPageProduct));
+    setChips(chipsFor(currentPageProduct, currentLang));
   }
 
   currentPageProduct = detectPageProduct();
