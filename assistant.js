@@ -824,13 +824,26 @@
     return null;
   }
 
+  /* أرقام بالكلام: المفاتيح بتتطبع بالـ norm عشان «واحدة» تبقى «واحده» وتتطابق */
+  var QTY_MAP = (function () {
+    var m = {};
+    [["واحد", 1], ["واحدة", 1], ["واحده", 1], ["حبة", 1], ["حبه", 1], ["حته", 1], ["قطعة", 1], ["قطعه", 1],
+     ["اتنين", 2], ["اثنين", 2], ["تنين", 2], ["اتنتين", 2], ["حبتين", 2],
+     ["تلاتة", 3], ["تلاته", 3], ["ثلاثة", 3], ["ثلاثه", 3], ["تلات", 3],
+     ["اربعة", 4], ["اربعه", 4], ["أربعة", 4],
+     ["خمسة", 5], ["خمسه", 5], ["ستة", 6], ["سته", 6], ["سبعة", 7], ["سبعه", 7],
+     ["تمانية", 8], ["تمانيه", 8], ["تسعة", 9], ["تسعه", 9], ["عشرة", 10], ["عشره", 10],
+     ["one", 1], ["two", 2], ["three", 3], ["four", 4], ["five", 5]
+    ].forEach(function (pair) { m[norm(pair[0])] = pair[1]; });
+    return m;
+  })();
+
   function orderQty(text) {
-    var q = quantities(text);
-    if (q) return q;
     var t = norm(text);
-    var map = { "واحد": 1, "واحدة": 1, "اتنين": 2, "اثنين": 2, "تلاتة": 3, "ثلاثة": 3, "اربعة": 4, "خمسة": 5 };
+    var q = quantities(t);
+    if (q) return q;
     var toks = t.split(" ");
-    for (var i = 0; i < toks.length; i++) if (map[toks[i]]) return map[toks[i]];
+    for (var i = 0; i < toks.length; i++) if (QTY_MAP[toks[i]]) return QTY_MAP[toks[i]];
     return 0;
   }
 
@@ -1127,6 +1140,13 @@
     "white-space:normal;overflow-wrap:anywhere;text-align:center;box-sizing:border-box;",
     "border:1px solid rgba(201,164,92,.32);background:transparent;color:#c9b28a;font-family:inherit}",
     ".ta-chip:hover{background:rgba(201,164,92,.12);color:#e7cf9d}",
+    ".ta-chips-x{flex:none;width:24px;height:24px;border-radius:50%;border:1px solid rgba(201,164,92,.4);background:transparent;",
+    "color:#c9b28a;font-size:15px;line-height:1;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center;font-family:inherit}",
+    ".ta-chips-x:hover{background:rgba(201,164,92,.16);color:#e7cf9d}",
+    ".ta-chips-show{flex:none;display:none;padding:6px 12px;border-top:1px solid rgba(201,164,92,.14);justify-content:flex-start}",
+    ".ta-chips-show button{font-size:.7rem;padding:4px 10px;border-radius:999px;border:1px solid rgba(201,164,92,.3);",
+    "background:transparent;color:#c9b28a;font-family:inherit;cursor:pointer}",
+    ".ta-chips-show button:hover{background:rgba(201,164,92,.12);color:#e7cf9d}",
 
     ".ta-form{flex:none;display:flex;gap:8px;min-width:0;padding:10px 12px calc(12px + env(safe-area-inset-bottom));border-top:1px solid rgba(201,164,92,.18);background:#120f0d}",
     ".ta-input{flex:1 1 auto;width:0;min-width:0;font-family:inherit;font-size:.85rem;color:#f4eee3;background:#1a1613;",
@@ -1230,16 +1250,64 @@
     }
   }
 
-  function setChips(list) {
+  /* الاقتراحات: ممكن الزبون يقفلها عشان يشوف المحادثة أوسع، وترجع بزرار صغير */
+  var CHIPS_KEY = "ta_chips_hidden_v1";
+  var currentChips = [];
+  var chipsHidden = false;
+  var chipsShow = null;
+
+  function chipsHiddenNow() {
+    try { return sessionStorage.getItem(CHIPS_KEY) === "1"; } catch (e) { return chipsHidden; }
+  }
+
+  function setChipsHidden(v) {
+    chipsHidden = !!v;
+    try {
+      if (chipsHidden) sessionStorage.setItem(CHIPS_KEY, "1");
+      else sessionStorage.removeItem(CHIPS_KEY);
+    } catch (e) { }
+    renderChips();
+  }
+
+  function renderChips() {
+    if (!chipsRow) return;
+    var list = currentChips || [];
     chipsRow.innerHTML = "";
-    chipsRow.style.display = (list && list.length) ? "flex" : "none";
-    (list || []).forEach(function (label) {
+    if (!list.length) {
+      chipsRow.style.display = "none";
+      if (chipsShow) chipsShow.style.display = "none";
+      return;
+    }
+    /* في نص الطلب الاختيارات مهمة، فبنوريها غصب عن الإخفاء */
+    var show = !chipsHidden || ORDER.active;
+    chipsRow.style.display = show ? "flex" : "none";
+    if (chipsShow) chipsShow.style.display = show ? "none" : "flex";
+    if (!show) return;
+
+    var x = el("button", "ta-chips-x", "×");
+    x.type = "button";
+    x.setAttribute("aria-label", "اقفل الاقتراحات");
+    x.setAttribute("title", "اقفل الاقتراحات");
+    x.addEventListener("click", function (e) {
+      e.stopPropagation();
+      if (ORDER.active) return;           /* مش بنقفلها في نص الطلب */
+      setChipsHidden(true);
+    });
+    chipsRow.appendChild(x);
+
+    list.forEach(function (label) {
       var c = el("button", "ta-chip");
       c.type = "button";
       c.textContent = label;
       c.addEventListener("click", function () { send(label); });
       chipsRow.appendChild(c);
     });
+  }
+
+  function setChips(list) {
+    currentChips = (list || []).slice();
+    chipsHidden = chipsHiddenNow();
+    renderChips();
   }
 
   function setBusy(v) {
@@ -1293,6 +1361,56 @@
     if (chipsRow && chipsRow.children.length) setChips(chipsFor(currentPageProduct, currentLang));
   }
 
+  /* ===== حارس التكرار: نفس السؤال مرتين ورا بعض مينفعش ياخد نفس الرد مرتين ===== */
+  var turn = { q: "", n: 0 };
+
+  function deLoop(text, result, lang) {
+    var t = norm(text);
+    if (!t) return result;
+
+    if (t === turn.q) {
+      turn.n += 1;
+
+      if (ORDER.active) {
+        if (turn.n === 1) {
+          return {
+            text: pick(lang, "محتاج رقم بس يا فندم: 1 أو 2 أو 3.", "I just need the number: 1, 2 or 3."),
+            chips: ["1", "2", "3"]
+          };
+        }
+        orderReset();
+        return {
+          text: pick(lang,
+            "مش قادر أفهم الرد ده. خلينا نوقف الطلب هنا — تقدر تكلمنا على واتساب أو تبدأ الطلب من الأول.",
+            "I can't make sense of that. Let's stop the order here — message us on WhatsApp or start it again."),
+          actions: orderActions(PRODUCTS, lang),
+          chips: chipsFor(currentPageProduct, lang)
+        };
+      }
+
+      if (turn.n === 1) {
+        return {
+          text: pick(lang,
+            "لو الرد ده مش اللي محتاجه، قولّي الجزء اللي مش واضح بالظبط، أو اختار من الاقتراحات.",
+            "If that wasn't what you needed, tell me which part is unclear, or pick one of the suggestions."),
+          chips: chipsFor(currentPageProduct, lang)
+        };
+      }
+
+      return {
+        text: pick(lang,
+          "هبعت سؤالك لصاحب البراند يرد عليك بنفسه، وأول ما يرد هتلاقيه هنا.",
+          "I'll pass your question to the brand owner — his reply will show up here."),
+        ask: true,
+        chips: []
+      };
+    }
+
+    turn.q = t;
+    turn.n = 0;
+    return result;
+  }
+
   function send(raw) {
     var text = String(raw || "").trim();
     if (!text || busy) return;
@@ -1316,6 +1434,8 @@
         ask: true
       };
     }
+
+    result = deLoop(text, result, currentLang);
 
     setTimeout(function () {
       typing.remove();
@@ -1537,6 +1657,12 @@
     msgs = el("div", "ta-msgs");
     msgs.setAttribute("aria-live", "polite");
     chipsRow = el("div", "ta-chips");
+    chipsShow = el("div", "ta-chips-show");
+    var chipsBack = el("button", null, "اقتراحات ⌃");
+    chipsBack.type = "button";
+    chipsBack.setAttribute("aria-label", "اظهر الاقتراحات");
+    chipsBack.addEventListener("click", function () { setChipsHidden(false); });
+    chipsShow.appendChild(chipsBack);
 
     var form = el("form", "ta-form");
     input = el("input", "ta-input");
@@ -1571,6 +1697,7 @@
     panel.appendChild(head);
     panel.appendChild(msgs);
     panel.appendChild(chipsRow);
+    panel.appendChild(chipsShow);
     panel.appendChild(form);
 
     fab.addEventListener("click", function () {
