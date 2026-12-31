@@ -950,8 +950,10 @@
     ".ta-fab[aria-expanded='true'] .ta-fab-chat{display:none}",
     ".ta-fab[aria-expanded='true'] .ta-fab-close{display:block}",
 
-    ".ta-panel{position:fixed;z-index:61;right:16px;top:calc(var(--ta-fab-top,88px) + 58px);bottom:auto;max-width:calc(100vw - 24px);",
-    "width:min(378px,calc(100vw - 24px));height:min(548px,calc(100vh - var(--ta-fab-top,88px) - 150px));",
+    ".ta-panel{position:fixed;z-index:61;right:12px;left:auto;top:var(--ta-cap-top,88px);bottom:auto;box-sizing:border-box;",
+    "max-width:var(--ta-panel-w,min(378px,calc(100% - 24px)));width:var(--ta-panel-w,min(378px,calc(100% - 24px)));",
+    "height:min(548px,calc(100vh - var(--ta-cap-top,88px) - 118px));height:min(548px,calc(100dvh - var(--ta-cap-top,88px) - 118px));",
+    "max-height:calc(100% - 24px);",
     "display:flex;flex-direction:column;overflow:hidden;border-radius:18px;",
     "background:linear-gradient(180deg,#171310 0%,#100d0b 100%);border:1px solid rgba(201,164,92,.42);",
     "box-shadow:0 30px 70px -24px rgba(0,0,0,.95),0 0 0 1px rgba(0,0,0,.4);",
@@ -973,18 +975,19 @@
     ".ta-avatar{flex:none;width:28px;height:28px;display:block}",
     ".ta-avatar svg{width:28px;height:28px;display:block}",
 
-    ".ta-caption{position:fixed;z-index:59;right:16px;top:var(--ta-cap-top,88px);bottom:auto;white-space:pre-line;",
-    "max-width:236px;display:flex;align-items:flex-start;gap:8px;padding:9px 10px 9px 12px;border-radius:14px;",
-    "background:#1f1a15;border:1px solid rgba(201,164,92,.42);color:#f4eee3;font-family:inherit;font-size:.8rem;line-height:1.45;",
-    "box-shadow:0 16px 34px -18px rgba(0,0,0,.9);opacity:0;transform:translateY(6px);pointer-events:none;",
+    ".ta-caption{position:fixed;z-index:59;right:16px;top:var(--ta-cap-top,88px);bottom:auto;white-space:pre-line;box-sizing:border-box;",
+    "max-width:min(246px,calc(100% - 32px));display:flex;align-items:center;gap:8px;padding:9px 10px 9px 12px;border-radius:14px;",
+    "background:linear-gradient(180deg,#f2dca4,#cfa859);border:1px solid rgba(20,16,12,.35);color:#14100c;font-family:inherit;",
+    "font-size:.92rem;font-weight:800;line-height:1.4;letter-spacing:0;",
+    "box-shadow:0 18px 36px -18px rgba(0,0,0,.95),0 0 0 3px rgba(201,164,92,.14);opacity:0;transform:translateY(6px);pointer-events:none;",
     "transition:opacity .22s ease,transform .22s ease}",
     ".ta-caption.ta-caption-on{opacity:1;transform:none;pointer-events:auto}",
-    ".ta-caption:after{content:'';position:absolute;right:20px;bottom:-6px;width:11px;height:11px;background:#1f1a15;",
-    "border-bottom:1px solid rgba(201,164,92,.42);border-right:1px solid rgba(201,164,92,.42);transform:rotate(45deg)}",
+    ".ta-caption:after{content:'';position:absolute;right:20px;bottom:-6px;width:11px;height:11px;background:#cfa859;",
+    "border-bottom:1px solid rgba(20,16,12,.35);border-right:1px solid rgba(20,16,12,.35);transform:rotate(45deg)}",
     ".ta-caption-txt{cursor:pointer}",
-    ".ta-caption-x{flex:none;width:18px;height:18px;border-radius:6px;border:0;background:transparent;color:#a99a83;",
-    "font-size:14px;line-height:1;cursor:pointer;padding:0;font-family:inherit}",
-    ".ta-caption-x:hover{background:rgba(201,164,92,.14);color:#e7cf9d}",
+    ".ta-caption-x{flex:none;width:20px;height:20px;border-radius:6px;border:0;background:rgba(20,16,12,.12);color:#14100c;",
+    "font-size:14px;font-weight:800;line-height:1;cursor:pointer;padding:0;font-family:inherit}",
+    ".ta-caption-x:hover{background:rgba(20,16,12,.22)}",
 
     ".ta-wa{position:fixed;z-index:60;left:16px;bottom:calc(18px + env(safe-area-inset-bottom));",
     "width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;",
@@ -994,7 +997,7 @@
     ".ta-wa svg{width:24px;height:24px;display:block}",
     "body.ta-has-bar .ta-wa{bottom:calc(92px + env(safe-area-inset-bottom))}",
 
-    ".ta-msgs{flex:1;overflow-y:auto;overflow-x:hidden;min-width:0;padding:14px 12px 6px;display:flex;flex-direction:column;gap:10px;",
+    ".ta-msgs{flex:1;overflow-y:auto;overflow-x:hidden;min-width:0;max-width:100%;padding:14px 12px 6px;display:flex;flex-direction:column;gap:10px;",
     "-webkit-overflow-scrolling:touch;scrollbar-width:thin}",
     ".ta-msgs::-webkit-scrollbar{width:6px}",
     ".ta-msgs::-webkit-scrollbar-thumb{background:rgba(201,164,92,.3);border-radius:6px}",
@@ -1015,8 +1018,9 @@
     ".ta-act:hover{background:rgba(201,164,92,.2)}",
 
     ".ta-chips{flex:none;display:flex;flex-wrap:wrap;gap:6px;padding:8px 12px;border-top:1px solid rgba(201,164,92,.14);",
-    "overflow:hidden;align-content:flex-start;min-width:0;box-sizing:border-box}",
-    ".ta-chip{flex:none;font-size:.74rem;padding:6px 11px;border-radius:999px;cursor:pointer;white-space:nowrap;",
+    "overflow:hidden;align-content:flex-start;min-width:0;max-width:100%;box-sizing:border-box}",
+    ".ta-chip{flex:0 1 auto;min-width:0;max-width:100%;font-size:.74rem;padding:6px 11px;border-radius:999px;cursor:pointer;",
+    "white-space:normal;overflow-wrap:anywhere;text-align:center;box-sizing:border-box;",
     "border:1px solid rgba(201,164,92,.32);background:transparent;color:#c9b28a;font-family:inherit}",
     ".ta-chip:hover{background:rgba(201,164,92,.12);color:#e7cf9d}",
 
@@ -1031,7 +1035,6 @@
     ".ta-send svg{width:19px;height:19px;transform:scaleX(-1)}",
 
     "@media (min-width:900px){body.ta-has-bar .ta-wa{bottom:calc(18px + env(safe-area-inset-bottom))}}",
-    "@media (max-width:420px){.ta-panel{right:12px;left:12px;width:auto}}",
     "@media (prefers-reduced-motion:reduce){.ta-panel{transition:none}.ta-typing i{animation:none}}"
   ].join("\n");
 
@@ -1341,6 +1344,11 @@
       var r = e.getBoundingClientRect();
       var b = r.bottom + (window.pageYOffset || 0);
       if (b > bottom) bottom = b;
+    }
+    var vw = document.documentElement.clientWidth || window.innerWidth || 0;
+    if (vw > 0) {
+      var pw = Math.max(240, Math.min(378, Math.round(vw - 24)));
+      document.documentElement.style.setProperty("--ta-panel-w", pw + "px");
     }
     var capTop = Math.max(12, Math.round(bottom + 10));
     var capH = caption ? caption.offsetHeight : 0;
