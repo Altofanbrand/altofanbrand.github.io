@@ -309,6 +309,7 @@
       toggle: "EN",
       toggleLabel: "التبديل للإنجليزي",
       greetChip: "السلام عليكم",
+      welcome: "أهلًا بيك في الطوفان. اسألني عن المحافظ وحاملة الكروت براحتك، ولو عايز أطلب لك من هنا، أنا جاهز.",
       askMoment: "لحظة، السؤال ده مش عندي — هرجع لصاحب البراند وأرد عليك.",
       askPending: "سؤالك وصل لصاحب البراند، وهيرد عليك هنا في الشات أول ما يشوفه.",
       askDown: "مش عارف أوصل سؤالك لصاحب البراند دلوقتي. جرّب تسأل تاني بعد شوية.",
@@ -329,6 +330,7 @@
       toggle: "عربي",
       toggleLabel: "Switch to Arabic",
       greetChip: "Hello",
+      welcome: "Welcome to Altofan. Ask me anything about the wallets and card holders — or let me place the order for you right here.",
       askMoment: "One moment — I don't have this one. Let me check with the brand owner and get back to you.",
       askPending: "Your question reached the brand owner. He'll reply here as soon as he sees it.",
       askDown: "I can't reach the brand owner right now. Try again in a little while.",
@@ -918,7 +920,7 @@
   function isCurrentPage(p) { return detectPageProduct() === p.id; }
 
   var CSS = [
-    ".ta-fab{position:fixed;z-index:60;right:16px;bottom:calc(46px + env(safe-area-inset-bottom));",
+    ".ta-fab{position:fixed;z-index:60;right:16px;top:var(--ta-fab-top,88px);bottom:auto;",
     "width:48px;height:48px;border-radius:50%;border:1px solid rgba(231,207,157,.45);cursor:pointer;",
     "background:radial-gradient(circle at 50% 42%,#1c1714 0%,#100d0b 78%);color:#1a1208;display:flex;align-items:center;justify-content:center;",
     "box-shadow:0 14px 30px -14px rgba(0,0,0,.9),0 0 0 5px rgba(201,164,92,.09);",
@@ -929,17 +931,15 @@
     ".ta-fab .ta-fab-close{display:none;font-size:26px;line-height:1;font-weight:600;margin-top:-2px;color:#e7cf9d}",
     ".ta-fab[aria-expanded='true'] .ta-fab-chat{display:none}",
     ".ta-fab[aria-expanded='true'] .ta-fab-close{display:block}",
-    "body.ta-has-bar .ta-fab{bottom:calc(120px + env(safe-area-inset-bottom))}",
 
-    ".ta-panel{position:fixed;z-index:61;right:16px;bottom:calc(88px + env(safe-area-inset-bottom));",
-    "width:min(378px,calc(100vw - 24px));height:min(548px,calc(100vh - 200px));",
+    ".ta-panel{position:fixed;z-index:61;right:16px;top:calc(var(--ta-fab-top,88px) + 58px);bottom:auto;",
+    "width:min(378px,calc(100vw - 24px));height:min(548px,calc(100vh - var(--ta-fab-top,88px) - 150px));",
     "display:flex;flex-direction:column;overflow:hidden;border-radius:18px;",
     "background:linear-gradient(180deg,#171310 0%,#100d0b 100%);border:1px solid rgba(201,164,92,.42);",
     "box-shadow:0 30px 70px -24px rgba(0,0,0,.95),0 0 0 1px rgba(0,0,0,.4);",
     "font-family:inherit;direction:rtl;opacity:0;transform:translateY(10px) scale(.985);pointer-events:none;",
     "transition:opacity .18s ease,transform .18s ease}",
     ".ta-panel.ta-open{opacity:1;transform:none;pointer-events:auto}",
-    "body.ta-has-bar .ta-panel{bottom:calc(162px + env(safe-area-inset-bottom));height:min(548px,calc(100vh - 268px))}",
 
     ".ta-head{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid rgba(201,164,92,.22);",
     "background:linear-gradient(180deg,rgba(201,164,92,.12),rgba(201,164,92,.02));flex:none}",
@@ -955,7 +955,7 @@
     ".ta-avatar{flex:none;width:28px;height:28px;display:block}",
     ".ta-avatar svg{width:28px;height:28px;display:block}",
 
-    ".ta-caption{position:fixed;z-index:59;right:76px;bottom:calc(48px + env(safe-area-inset-bottom));white-space:pre-line;",
+    ".ta-caption{position:fixed;z-index:59;right:76px;top:calc(var(--ta-fab-top,88px) + 2px);bottom:auto;white-space:pre-line;",
     "max-width:220px;display:flex;align-items:flex-start;gap:8px;padding:9px 10px 9px 12px;border-radius:14px;",
     "background:#1f1a15;border:1px solid rgba(201,164,92,.42);color:#f4eee3;font-family:inherit;font-size:.8rem;line-height:1.45;",
     "box-shadow:0 16px 34px -18px rgba(0,0,0,.9);opacity:0;transform:translateY(6px);pointer-events:none;",
@@ -967,7 +967,6 @@
     ".ta-caption-x{flex:none;width:18px;height:18px;border-radius:6px;border:0;background:transparent;color:#a99a83;",
     "font-size:14px;line-height:1;cursor:pointer;padding:0;font-family:inherit}",
     ".ta-caption-x:hover{background:rgba(201,164,92,.14);color:#e7cf9d}",
-    "body.ta-has-bar .ta-caption{bottom:calc(122px + env(safe-area-inset-bottom))}",
 
     ".ta-wa{position:fixed;z-index:60;left:16px;bottom:calc(18px + env(safe-area-inset-bottom));",
     "width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;",
@@ -1012,10 +1011,7 @@
     ".ta-send:disabled{opacity:.55;cursor:default}",
     ".ta-send svg{width:19px;height:19px;transform:scaleX(-1)}",
 
-    "@media (min-width:900px){body.ta-has-bar .ta-caption{bottom:calc(48px + env(safe-area-inset-bottom))}",
-    "body.ta-has-bar .ta-wa{bottom:calc(18px + env(safe-area-inset-bottom))}",
-    "body.ta-has-bar .ta-fab{bottom:calc(46px + env(safe-area-inset-bottom))}",
-    "body.ta-has-bar .ta-panel{bottom:calc(88px + env(safe-area-inset-bottom));height:min(548px,calc(100vh - 200px))}}",
+    "@media (min-width:900px){body.ta-has-bar .ta-wa{bottom:calc(18px + env(safe-area-inset-bottom))}}",
     "@media (max-width:420px){.ta-panel{right:12px;left:12px;width:auto}}",
     "@media (prefers-reduced-motion:reduce){.ta-panel{transition:none}.ta-typing i{animation:none}}"
   ].join("\n");
@@ -1270,7 +1266,9 @@
         restored.forEach(function (m) { addBubble(m.r, m.t); });
         setChips(chipsFor(currentPageProduct, currentLang));
       } else {
-        send(T[currentLang].greetChip);
+        addBubble("b", T[currentLang].welcome);
+        setChips(chipsFor(currentPageProduct, currentLang));
+        saveHistory();
       }
     }
     scrollDown();
@@ -1283,6 +1281,18 @@
     panel.setAttribute("aria-hidden", "true");
     fab.setAttribute("aria-expanded", "false");
     fab.setAttribute("aria-label", "مساعد الطوفان");
+  }
+
+  function placeFab() {
+    var bottom = 0;
+    var els = document.querySelectorAll(".site-head, .shipbar");
+    for (var i = 0; i < els.length; i++) {
+      var e = els[i];
+      var b = (e.offsetTop || 0) + e.offsetHeight;
+      if (b > bottom) bottom = b;
+    }
+    var top = Math.max(12, Math.round(bottom + 10));
+    document.documentElement.style.setProperty("--ta-fab-top", top + "px");
   }
 
   function build() {
@@ -1311,9 +1321,7 @@
     var head = el("div", "ta-head");
     var headTxt = el("div", "ta-head-txt");
     titleEl = el("strong", null, T.ar.title);
-    subEl = el("span", null, T.ar.sub);
     headTxt.appendChild(titleEl);
-    headTxt.appendChild(subEl);
     toggleBtn = el("button", "ta-toggle", T.ar.toggle);
     toggleBtn.type = "button";
     toggleBtn.setAttribute("aria-label", T.ar.toggleLabel);
@@ -1390,6 +1398,12 @@
     document.body.appendChild(caption);
     document.body.appendChild(panel);
     setChips(chipsFor(currentPageProduct, currentLang));
+    placeFab();
+    var rt = null;
+    window.addEventListener("resize", function () {
+      if (rt) clearTimeout(rt);
+      rt = setTimeout(placeFab, 150);
+    });
     scheduleCaption();
   }
 
