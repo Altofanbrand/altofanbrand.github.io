@@ -918,7 +918,7 @@
   function isCurrentPage(p) { return detectPageProduct() === p.id; }
 
   var CSS = [
-    ".ta-fab{position:fixed;z-index:60;right:16px;bottom:calc(18px + env(safe-area-inset-bottom));",
+    ".ta-fab{position:fixed;z-index:60;right:16px;bottom:calc(46px + env(safe-area-inset-bottom));",
     "width:48px;height:48px;border-radius:50%;border:1px solid rgba(231,207,157,.45);cursor:pointer;",
     "background:radial-gradient(circle at 50% 42%,#1c1714 0%,#100d0b 78%);color:#1a1208;display:flex;align-items:center;justify-content:center;",
     "box-shadow:0 14px 30px -14px rgba(0,0,0,.9),0 0 0 5px rgba(201,164,92,.09);",
@@ -929,7 +929,7 @@
     ".ta-fab .ta-fab-close{display:none;font-size:26px;line-height:1;font-weight:600;margin-top:-2px;color:#e7cf9d}",
     ".ta-fab[aria-expanded='true'] .ta-fab-chat{display:none}",
     ".ta-fab[aria-expanded='true'] .ta-fab-close{display:block}",
-    "body.ta-has-bar .ta-fab{bottom:calc(92px + env(safe-area-inset-bottom))}",
+    "body.ta-has-bar .ta-fab{bottom:calc(120px + env(safe-area-inset-bottom))}",
 
     ".ta-panel{position:fixed;z-index:61;right:16px;bottom:calc(88px + env(safe-area-inset-bottom));",
     "width:min(378px,calc(100vw - 24px));height:min(548px,calc(100vh - 200px));",
@@ -955,7 +955,7 @@
     ".ta-avatar{flex:none;width:28px;height:28px;display:block}",
     ".ta-avatar svg{width:28px;height:28px;display:block}",
 
-    ".ta-caption{position:fixed;z-index:59;right:76px;bottom:calc(20px + env(safe-area-inset-bottom));white-space:pre-line;",
+    ".ta-caption{position:fixed;z-index:59;right:76px;bottom:calc(48px + env(safe-area-inset-bottom));white-space:pre-line;",
     "max-width:220px;display:flex;align-items:flex-start;gap:8px;padding:9px 10px 9px 12px;border-radius:14px;",
     "background:#1f1a15;border:1px solid rgba(201,164,92,.42);color:#f4eee3;font-family:inherit;font-size:.8rem;line-height:1.45;",
     "box-shadow:0 16px 34px -18px rgba(0,0,0,.9);opacity:0;transform:translateY(6px);pointer-events:none;",
@@ -967,15 +967,15 @@
     ".ta-caption-x{flex:none;width:18px;height:18px;border-radius:6px;border:0;background:transparent;color:#a99a83;",
     "font-size:14px;line-height:1;cursor:pointer;padding:0;font-family:inherit}",
     ".ta-caption-x:hover{background:rgba(201,164,92,.14);color:#e7cf9d}",
-    "body.ta-has-bar .ta-caption{bottom:calc(94px + env(safe-area-inset-bottom))}",
+    "body.ta-has-bar .ta-caption{bottom:calc(122px + env(safe-area-inset-bottom))}",
 
-    ".ta-wa{position:fixed;z-index:60;right:16px;bottom:calc(78px + env(safe-area-inset-bottom));",
+    ".ta-wa{position:fixed;z-index:60;left:16px;bottom:calc(18px + env(safe-area-inset-bottom));",
     "width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;",
     "background:#25d366;border:1px solid rgba(255,255,255,.22);color:#fff;text-decoration:none;",
     "box-shadow:0 12px 26px -12px rgba(0,0,0,.85);transition:transform .18s ease,box-shadow .18s ease}",
     ".ta-wa:hover{transform:translateY(-2px)}",
     ".ta-wa svg{width:24px;height:24px;display:block}",
-    "body.ta-has-bar .ta-wa{bottom:calc(152px + env(safe-area-inset-bottom))}",
+    "body.ta-has-bar .ta-wa{bottom:calc(92px + env(safe-area-inset-bottom))}",
 
     ".ta-msgs{flex:1;overflow-y:auto;padding:14px 12px 6px;display:flex;flex-direction:column;gap:10px;",
     "-webkit-overflow-scrolling:touch;scrollbar-width:thin}",
@@ -1012,9 +1012,9 @@
     ".ta-send:disabled{opacity:.55;cursor:default}",
     ".ta-send svg{width:19px;height:19px;transform:scaleX(-1)}",
 
-    "@media (min-width:900px){body.ta-has-bar .ta-caption{bottom:calc(20px + env(safe-area-inset-bottom))}",
-    "body.ta-has-bar .ta-wa{bottom:calc(78px + env(safe-area-inset-bottom))}",
-    "body.ta-has-bar .ta-fab{bottom:calc(18px + env(safe-area-inset-bottom))}",
+    "@media (min-width:900px){body.ta-has-bar .ta-caption{bottom:calc(48px + env(safe-area-inset-bottom))}",
+    "body.ta-has-bar .ta-wa{bottom:calc(18px + env(safe-area-inset-bottom))}",
+    "body.ta-has-bar .ta-fab{bottom:calc(46px + env(safe-area-inset-bottom))}",
     "body.ta-has-bar .ta-panel{bottom:calc(88px + env(safe-area-inset-bottom));height:min(548px,calc(100vh - 200px))}}",
     "@media (max-width:420px){.ta-panel{right:12px;left:12px;width:auto}}",
     "@media (prefers-reduced-motion:reduce){.ta-panel{transition:none}.ta-typing i{animation:none}}"
