@@ -301,7 +301,7 @@
   var T = {
     ar: {
       title: "مساعد الطوفان",
-      sub: "ردود من بيانات الموقع — من غير اختراع",
+      sub: "الردود من خلال بيانات الموقع",
       ph: "اكتب سؤالك…",
       send: "إرسال",
       close: "إغلاق المساعد",
@@ -309,10 +309,10 @@
       toggle: "EN",
       toggleLabel: "التبديل للإنجليزي",
       greetChip: "السلام عليكم",
-      welcome: "أهلًا بيك في الطوفان. اسألني عن المحافظ وحاملة الكروت براحتك، ولو عايز أطلب لك من هنا، أنا جاهز.",
-      askMoment: "لحظة، السؤال ده مش عندي — هرجع لصاحب البراند وأرد عليك.",
-      askPending: "سؤالك وصل لصاحب البراند، وهيرد عليك هنا في الشات أول ما يشوفه.",
-      askDown: "مش عارف أوصل سؤالك لصاحب البراند دلوقتي. جرّب تسأل تاني بعد شوية.",
+      welcome: "أهلًا بيك في الطوفان. أنا مساعدك الصغير هنا — اسألني عن المحافظ وحاملة الكروت براحتك، ولو عايز واحدة، قولّي وأنا أطلبها لك.",
+      askMoment: "لحظة واحدة، السؤال ده مش عندي — هرجع لصاحب البراند وأرد عليك.",
+      askPending: "سؤالك وصل لصاحب البراند، وأول ما يرد هتلاقيه هنا في الشات.",
+      askDown: "مش عارف أوصل لصاحب البراند دلوقتي. جرّب تسألني تاني بعد شوية.",
       askOff: "خدمة الأسئلة لصاحب البراند لسه مش متوصلة، فمش هأقدر أوصل سؤالك دلوقتي.",
       err: "حصلت مشكلة صغيرة عندي. جرب تسأل بطريقة تانية.",
       caption: "خلينا أساعدك\nأقدر كمان أطلب مكانك لو تحب",
@@ -322,7 +322,7 @@
     },
     en: {
       title: "Altofan Assistant",
-      sub: "Answers from the site's own data — nothing invented",
+      sub: "Answers from the site's own data",
       ph: "Type your question…",
       send: "Send",
       close: "Close assistant",
@@ -330,10 +330,10 @@
       toggle: "عربي",
       toggleLabel: "Switch to Arabic",
       greetChip: "Hello",
-      welcome: "Welcome to Altofan. Ask me anything about the wallets and card holders — or let me place the order for you right here.",
+      welcome: "Welcome to Altofan. I'm your little helper here — ask me anything about the wallets and card holders, or say the word and I'll place the order for you.",
       askMoment: "One moment — I don't have this one. Let me check with the brand owner and get back to you.",
-      askPending: "Your question reached the brand owner. He'll reply here as soon as he sees it.",
-      askDown: "I can't reach the brand owner right now. Try again in a little while.",
+      askPending: "Your question is with the brand owner. The moment he replies, it'll show up here.",
+      askDown: "I can't reach the brand owner right now. Try me again in a bit.",
       askOff: "The question service to the brand owner isn't connected yet, so I can't pass your question on right now.",
       err: "Something went wrong on my side. Try rephrasing your question.",
       caption: "Need a hand?\nI can place your order for you too.",
@@ -358,9 +358,11 @@
   function orderActions(products, lang) {
     var acts = [];
     for (var i = 0; i < products.length && i < 2; i++) {
-      var p = products[i];
-      if (isCurrentPage(p)) acts.push({ label: pick(lang, "افتح فورم " + p.short, "Open the order form"), act: "order" });
-      else acts.push({ label: pick(lang, "اطلب " + p.short, "Order the " + p.shortEn.toLowerCase()), href: p.page + "#order" });
+      acts.push({
+        label: pick(lang, "أطلب " + products[i].short, "Order the " + products[i].shortEn.toLowerCase()),
+        act: "chatOrder",
+        product: products[i]
+      });
     }
     return acts;
   }
@@ -377,12 +379,12 @@
   function chipsFor(pageProduct, lang) {
     if (lang === "en") {
       return pageProduct
-        ? ["Prices?", "Is it real leather?", "Shipping cost?", "Sizes?", "Warranty & exchange?", "How do I order?"]
-        : ["Prices?", "Is it real leather?", "Shipping cost?", "Wallet or card holder?", "How do I order?"];
+        ? ["Prices?", "Is it real leather?", "Shipping cost?", "Sizes?", "Warranty & exchange?", "Order for me"]
+        : ["Prices?", "Is it real leather?", "Shipping cost?", "What's the difference?", "Order for me"];
     }
     return pageProduct
-      ? ["الأسعار كام؟", "الجلد طبيعي؟", "الشحن بكام؟", "المقاسات إيه؟", "الضمان والاستبدال؟", "إزاي أطلب؟"]
-      : ["الأسعار كام؟", "الجلد طبيعي؟", "الشحن بكام؟", "الفرق بين المحفظة وحاملة الكروت إيه؟", "إزاي أطلب؟"];
+      ? ["الأسعار كام؟", "الجلد طبيعي؟", "الشحن بكام؟", "المقاسات إيه؟", "الضمان والاستبدال؟", "أطلبها لي"]
+      : ["الأسعار كام؟", "الجلد طبيعي؟", "الشحن بكام؟", "إيه الفرق بينهم؟", "أطلبها لي"];
   }
 
   function answer(raw, pageProduct, lang) {
@@ -398,8 +400,8 @@
     if (has(text, K.greet) && !fShip && !has(text, K.price) && text.split(" ").length <= 4) {
       return {
         text: pick(L,
-          "أهلًا، أنا مساعد الطوفان. أسألني عن المحافظ وحاملة الكروت: الأسعار، الجلد، المقاسات، الشحن، أو إزاي تطلب.",
-          "Hi, I'm the Altofan assistant. Ask me about the wallets and card holders: prices, leather, sizes, shipping, or how to order."),
+          "أهلًا بيك. قولّي عايز تعرف إيه عن المحافظ، أو تحب أطلبها لك على طول؟",
+          "Hi there. What would you like to know about the wallets — or shall I get your order started?"),
         chips: chipsFor(pageProduct, L)
       };
     }
@@ -407,7 +409,7 @@
     /* --- شكر --- */
     if (has(text, K.thanks) && text.split(" ").length <= 4) {
       return {
-        text: pick(L, "العفو، لو حابب تعرف حاجة تانية عن المنتجات أنا هنا.", "You're welcome. Ask me anything else about the products."),
+        text: pick(L, "العفو. أنا هنا لو عايز أي حاجة تانية.", "Any time. I'm right here if you need anything else."),
         chips: chipsFor(pageProduct, L)
       };
     }
@@ -625,8 +627,8 @@
     /* --- مفيش إجابة في بيانات الموقع: نسأل صاحب البراند --- */
     return {
       text: pick(L,
-        "المعلومة دي مش موجودة في بيانات الموقع، ومش هألفها.",
-        "That isn't in the site's data, and I won't make it up."),
+        "السؤال ده مش عندي للأسف. سيبني أسأل صاحب البراند وأرجعلك بالإجابة.",
+        "I don't have that one, sorry. Let me ask the brand owner and come back to you."),
       ask: true,
       chips: []
     };
@@ -647,25 +649,25 @@
 
   var ORDER_TXT = {
     ar: {
-      start: "أقدر أطلب لك من هنا في الشات، خطوة بخطوة. تحب نبدأ بأنهي منتج؟",
-      pick: "تحب نبدأ بأنهي منتج؟",
-      qty: "الكمية كام؟",
+      start: "تمام، خليني أظبطهالك. تحب أنهي واحدة؟",
+      pick: "تحب أنهي واحدة؟",
+      qty: "كام واحدة؟",
       name: "اسمك إيه؟",
       phone: "رقم الموبايل؟ (مصري: 010 أو 011 أو 012 أو 015 و11 رقم)",
       phoneBad: "الرقم مش مظبوط. لازم موبايل مصري: يبدأ بـ 010 أو 011 أو 012 أو 015 ويكون 11 رقم.",
       gov: "المحافظة / المنطقة؟",
       address: "العنوان بالتفصيل: الشارع ورقم العمارة.",
-      summary: "راجع طلبك:",
-      askConfirm: "أأكد الطلب وأبعته؟",
-      yes: "أيوه، أكد الطلب",
-      no: "لأ، إلغاء",
-      needYesNo: "قولي «أيوه» تأكد الطلب، أو «لأ» تلغيه.",
-      cancelled: "تمام، مفيش طلب اتسجل. تقدر تطلبه في أي وقت من الفورم.",
-      sending: "بأكد الطلب…",
+      summary: "خليني أتأكد معاك:",
+      askConfirm: "أبعتهالك؟",
+      yes: "أيوه، ابعت الطلب",
+      no: "لأ، بلاش",
+      needYesNo: "قولّي «أيوه» أبعته، أو «لأ» نلغيه.",
+      cancelled: "ماشي، مفيش حاجة اتبعتت. أنا موجود لو غيرت رأيك.",
+      sending: "ببعته…",
       ok: function (id) { return "تم، طلبك اتسجل. رقم الطلب #" + id + ". هنكلمك على " + ORDER.data.phone + " نأكد التوصيل."; },
       okNoId: "تم، طلبك اتسجل. هنكلمك على " + (ORDER.data && ORDER.data.phone ? ORDER.data.phone : "رقمك") + " نأكد التوصيل.",
       notifyFail: function (id) { return "طلبك اتسجل" + (id ? " برقم #" + id : "") + "، بس تنبيه المحل مأوصلش. متبعتش الطلب تاني — أحنا هنراجعه ونكلمك."; },
-      failed: "السيرفر رفض الطلب، فمفيش حاجة اتسجلت. جرب تاني، أو اطلب من الفورم.",
+      failed: "السيرفر رفض الطلب، فمفيش حاجة اتسجلت. تحب نجرّب تاني؟",
       ambiguous: "مش متأكد إن الطلب وصل. متبعتش تاني — هنراجع ونكلمك على رقمك.",
       item: "المنتج",
       qtyL: "الكمية",
@@ -674,10 +676,10 @@
       phoneL: "الموبايل",
       govL: "المحافظة / المنطقة",
       addressL: "العنوان",
-      formChip: "لأ، الفورم"
+      formChip: "لأ، هعمله بنفسي"
     },
     en: {
-      start: "I can take your order right here in the chat, step by step. Which one would you like?",
+      start: "Lovely, let me sort that for you. Which one would you like?",
       pick: "Which one would you like?",
       qty: "How many?",
       name: "What's your name?",
@@ -685,17 +687,17 @@
       phoneBad: "That number doesn't look right. It has to be an Egyptian mobile: 010, 011, 012 or 015, 11 digits in total.",
       gov: "Which governorate / area?",
       address: "The full address: street and building number.",
-      summary: "Please check your order:",
-      askConfirm: "Shall I place it?",
-      yes: "Yes, place the order",
-      no: "No, cancel",
-      needYesNo: "Say “yes” to place the order, or “no” to cancel.",
-      cancelled: "No problem, nothing was placed. You can order from the form any time.",
-      sending: "Placing your order…",
+      summary: "Let me check it with you:",
+      askConfirm: "Shall I send it?",
+      yes: "Yes, send it",
+      no: "No, never mind",
+      needYesNo: "Say “yes” and I'll send it, or “no” to cancel.",
+      cancelled: "No problem, nothing was sent. I'm here if you change your mind.",
+      sending: "Sending it…",
       ok: function (id) { return "Done, your order is placed. Order number #" + id + ". We'll call you on " + ORDER.data.phone + " to confirm delivery."; },
       okNoId: "Done, your order is placed. We'll call you to confirm delivery.",
       notifyFail: function (id) { return "Your order is saved" + (id ? " (#" + id + ")" : "") + ", but the shop's alert didn't go through. Don't send it again — we'll check it and call you."; },
-      failed: "The server rejected the order, so nothing was placed. Try again, or use the form.",
+      failed: "The server turned the order down, so nothing was saved. Shall we try again?",
       ambiguous: "I'm not sure the order got through. Don't send it again — we'll check and call you.",
       item: "Item",
       qtyL: "Quantity",
@@ -704,7 +706,7 @@
       phoneL: "Phone",
       govL: "Governorate / area",
       addressL: "Address",
-      formChip: "No, use the form"
+      formChip: "No, I'll do it myself"
     }
   };
 
@@ -771,6 +773,22 @@
       ot(lang, "askConfirm")
     ];
     return lines.join("\n");
+  }
+
+  function botSay(text, chips) {
+    var b = addBubble("b", text);
+    history.push({ r: "b", t: text });
+    saveHistory();
+    setChips(chips || []);
+  }
+
+  function beginChatOrder(product) {
+    var lang = currentLang;
+    ORDER.active = true;
+    ORDER.step = product ? "qty" : "product";
+    ORDER.data = { product: product || null, qty: 0, name: "", phone: "", gov: "", address: "" };
+    if (product) botSay(ot(lang, "qty"), ["1", "2", "3"]);
+    else botSay(ot(lang, "start"), orderProductChips(lang));
   }
 
   function startOrderFlow(lang) {
@@ -932,7 +950,7 @@
     ".ta-fab[aria-expanded='true'] .ta-fab-chat{display:none}",
     ".ta-fab[aria-expanded='true'] .ta-fab-close{display:block}",
 
-    ".ta-panel{position:fixed;z-index:61;right:16px;top:calc(var(--ta-fab-top,88px) + 58px);bottom:auto;",
+    ".ta-panel{position:fixed;z-index:61;right:16px;top:calc(var(--ta-fab-top,88px) + 58px);bottom:auto;max-width:calc(100vw - 24px);",
     "width:min(378px,calc(100vw - 24px));height:min(548px,calc(100vh - var(--ta-fab-top,88px) - 150px));",
     "display:flex;flex-direction:column;overflow:hidden;border-radius:18px;",
     "background:linear-gradient(180deg,#171310 0%,#100d0b 100%);border:1px solid rgba(201,164,92,.42);",
@@ -976,11 +994,12 @@
     ".ta-wa svg{width:24px;height:24px;display:block}",
     "body.ta-has-bar .ta-wa{bottom:calc(92px + env(safe-area-inset-bottom))}",
 
-    ".ta-msgs{flex:1;overflow-y:auto;padding:14px 12px 6px;display:flex;flex-direction:column;gap:10px;",
+    ".ta-msgs{flex:1;overflow-y:auto;overflow-x:hidden;min-width:0;padding:14px 12px 6px;display:flex;flex-direction:column;gap:10px;",
     "-webkit-overflow-scrolling:touch;scrollbar-width:thin}",
     ".ta-msgs::-webkit-scrollbar{width:6px}",
     ".ta-msgs::-webkit-scrollbar-thumb{background:rgba(201,164,92,.3);border-radius:6px}",
-    ".ta-msg{max-width:88%;font-size:.86rem;line-height:1.65;padding:10px 12px;border-radius:14px;white-space:pre-line;word-break:break-word}",
+    ".ta-msg{max-width:88%;min-width:0;font-size:.86rem;line-height:1.65;padding:10px 12px;border-radius:14px;white-space:pre-line;",
+    "word-break:break-word;overflow-wrap:anywhere;hyphens:auto}",
     ".ta-msg-b{align-self:flex-start;background:#1f1a15;border:1px solid rgba(201,164,92,.22);color:#f4eee3;border-start-start-radius:5px}",
     ".ta-msg-u{align-self:flex-end;background:linear-gradient(180deg,#e2c485,#c39c52);color:#1a1208;border:1px solid transparent;border-start-end-radius:5px;font-weight:600}",
     ".ta-msg a{color:#e7cf9d;text-decoration:underline}",
@@ -1001,8 +1020,8 @@
     "border:1px solid rgba(201,164,92,.32);background:transparent;color:#c9b28a;font-family:inherit}",
     ".ta-chip:hover{background:rgba(201,164,92,.12);color:#e7cf9d}",
 
-    ".ta-form{flex:none;display:flex;gap:8px;padding:10px 12px calc(12px + env(safe-area-inset-bottom));border-top:1px solid rgba(201,164,92,.18);background:#120f0d}",
-    ".ta-input{flex:1;min-width:0;font-family:inherit;font-size:.85rem;color:#f4eee3;background:#1a1613;",
+    ".ta-form{flex:none;display:flex;gap:8px;min-width:0;padding:10px 12px calc(12px + env(safe-area-inset-bottom));border-top:1px solid rgba(201,164,92,.18);background:#120f0d}",
+    ".ta-input{flex:1 1 auto;width:0;min-width:0;font-family:inherit;font-size:.85rem;color:#f4eee3;background:#1a1613;",
     "border:1px solid rgba(201,164,92,.28);border-radius:12px;padding:10px 12px;outline:none}",
     ".ta-input::placeholder{color:#8d8171}",
     ".ta-input:focus{border-color:rgba(201,164,92,.6);box-shadow:0 0 0 3px rgba(201,164,92,.10)}",
@@ -1064,6 +1083,14 @@
     var row = el("div", "ta-actions");
     actions.forEach(function (a) {
       var node;
+      if (a.act === "chatOrder") {
+        node = el("button", "ta-act");
+        node.type = "button";
+        node.textContent = a.label;
+        node.addEventListener("click", function () { beginChatOrder(a.product); });
+        row.appendChild(node);
+        return;
+      }
       if (a.href) {
         node = el("a", "ta-act");
         node.href = a.href;
@@ -1321,7 +1348,9 @@
     var head = el("div", "ta-head");
     var headTxt = el("div", "ta-head-txt");
     titleEl = el("strong", null, T.ar.title);
+    subEl = el("span", null, T.ar.sub);
     headTxt.appendChild(titleEl);
+    headTxt.appendChild(subEl);
     toggleBtn = el("button", "ta-toggle", T.ar.toggle);
     toggleBtn.type = "button";
     toggleBtn.setAttribute("aria-label", T.ar.toggleLabel);
