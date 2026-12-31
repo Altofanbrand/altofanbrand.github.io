@@ -508,8 +508,8 @@
     "border:1px solid rgba(201,164,92,.45);background:rgba(201,164,92,.10);color:#e7cf9d;text-decoration:none;font-family:inherit}",
     ".ta-act:hover{background:rgba(201,164,92,.2)}",
 
-    ".ta-chips{flex:none;display:flex;gap:6px;overflow-x:auto;padding:8px 12px;border-top:1px solid rgba(201,164,92,.14);scrollbar-width:none}",
-    ".ta-chips::-webkit-scrollbar{display:none}",
+    ".ta-chips{flex:none;display:flex;flex-wrap:wrap;gap:6px;padding:8px 12px;border-top:1px solid rgba(201,164,92,.14);",
+    "overflow:hidden;align-content:flex-start;min-width:0;box-sizing:border-box}",
     ".ta-chip{flex:none;font-size:.74rem;padding:6px 11px;border-radius:999px;cursor:pointer;white-space:nowrap;",
     "border:1px solid rgba(201,164,92,.32);background:transparent;color:#c9b28a;font-family:inherit}",
     ".ta-chip:hover{background:rgba(201,164,92,.12);color:#e7cf9d}",
