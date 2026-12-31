@@ -1115,6 +1115,8 @@
   function isCurrentPage(p) { return detectPageProduct() === p.id; }
 
   var CSS = [
+    ".ta-panel,.ta-panel *{box-sizing:border-box;min-width:0}",
+    ".ta-panel *{max-width:100%}",
     ".ta-fab{position:fixed;z-index:60;right:16px;top:var(--ta-fab-top,88px);bottom:auto;",
     "width:48px;height:48px;border-radius:50%;border:1px solid rgba(231,207,157,.45);cursor:pointer;",
     "background:radial-gradient(circle at 50% 42%,#1c1714 0%,#100d0b 78%);color:#1a1208;display:flex;align-items:center;justify-content:center;",
@@ -1129,8 +1131,10 @@
     ".ta-fab[aria-expanded='true'] .ta-fab-close{display:block}",
 
     ".ta-panel{position:fixed;z-index:61;right:12px;left:auto;top:var(--ta-cap-top,88px);bottom:auto;box-sizing:border-box;",
-    "max-width:var(--ta-panel-w,min(378px,calc(100% - 24px)));width:var(--ta-panel-w,min(378px,calc(100% - 24px)));",
-    "height:min(548px,calc(100vh - var(--ta-cap-top,88px) - 118px));height:min(548px,calc(100dvh - var(--ta-cap-top,88px) - 118px));",
+    "width:calc(100% - 24px);max-width:378px;min-width:0;overflow-x:hidden;",
+    "max-width:min(378px,calc(100% - 24px));",
+    "height:min(548px,calc(100vh - var(--ta-cap-top,88px) - 118px));",
+    "height:max(220px,min(548px,calc(100dvh - var(--ta-cap-top,88px) - 118px)));",
     "max-height:calc(100% - 24px);",
     "display:flex;flex-direction:column;overflow:hidden;border-radius:18px;",
     "background:linear-gradient(180deg,#171310 0%,#100d0b 100%);border:1px solid rgba(201,164,92,.42);",
@@ -1175,11 +1179,11 @@
     ".ta-wa svg{width:24px;height:24px;display:block}",
     "body.ta-has-bar .ta-wa{bottom:calc(92px + env(safe-area-inset-bottom))}",
 
-    ".ta-msgs{flex:1;overflow-y:auto;overflow-x:hidden;min-width:0;max-width:100%;padding:14px 12px 6px;display:flex;flex-direction:column;gap:10px;",
+    ".ta-msgs{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;min-width:0;max-width:100%;padding:14px 12px 6px;display:flex;flex-direction:column;gap:10px;",
     "-webkit-overflow-scrolling:touch;scrollbar-width:thin}",
     ".ta-msgs::-webkit-scrollbar{width:6px}",
     ".ta-msgs::-webkit-scrollbar-thumb{background:rgba(201,164,92,.3);border-radius:6px}",
-    ".ta-msg{max-width:88%;min-width:0;font-size:.86rem;line-height:1.65;padding:10px 12px;border-radius:14px;white-space:pre-line;",
+    ".ta-msg{max-width:88%;min-width:0;box-sizing:border-box;font-size:.86rem;line-height:1.65;padding:10px 12px;border-radius:14px;white-space:pre-line;",
     "word-break:break-word;overflow-wrap:anywhere;hyphens:auto}",
     ".ta-msg-b{align-self:flex-start;background:#1f1a15;border:1px solid rgba(201,164,92,.22);color:#f4eee3;border-start-start-radius:5px}",
     ".ta-msg-u{align-self:flex-end;background:linear-gradient(180deg,#e2c485,#c39c52);color:#1a1208;border:1px solid transparent;border-start-end-radius:5px;font-weight:600}",
@@ -1256,12 +1260,39 @@
     if (msgs) msgs.scrollTop = msgs.scrollHeight;
   }
 
+  /* يقيس البانل وكل فقاعة بعد كل رد ويجبرهم يقعدوا جوه الشاشة.
+     شبكة أمان لأي متصفح بيتصرف غير المتوقع مع النص الطويل. */
+  function fitPanel() {
+    if (!panel) return;
+    var vw = Math.min(window.innerWidth || 0, document.documentElement.clientWidth || 0);
+    if (!vw) return;
+    panel.style.maxWidth = "";
+    var pr = panel.getBoundingClientRect();
+    if (!pr.width) return;
+    if (pr.width > vw - 8 || pr.right > vw || pr.left < 0) {
+      panel.style.maxWidth = Math.max(200, Math.round(vw - 24)) + "px";
+      pr = panel.getBoundingClientRect();
+    }
+    var avail = Math.max(80, Math.round(pr.width) - 26);
+    var kids = panel.querySelectorAll(".ta-msg,.ta-chip,.ta-act,.ta-typing");
+    for (var i = 0; i < kids.length; i++) {
+      var k = kids[i];
+      var kr = k.getBoundingClientRect();
+      if (kr.left < pr.left - 0.5 || kr.right > pr.right + 0.5 || k.scrollWidth > k.clientWidth + 1) {
+        k.style.maxWidth = avail + "px";
+        k.style.overflowWrap = "anywhere";
+        k.style.wordBreak = "break-word";
+      }
+    }
+  }
+
   function addBubble(role, text) {
     var b = el("div", "ta-msg " + (role === "u" ? "ta-msg-u" : "ta-msg-b"));
     b.setAttribute("dir", "auto");
     b.textContent = text;
     msgs.appendChild(b);
     scrollDown();
+    fitPanel();
     return b;
   }
 
@@ -1369,6 +1400,7 @@
     currentChips = (list || []).slice();
     chipsHidden = chipsHiddenNow();
     renderChips();
+    fitPanel();
   }
 
   function setBusy(v) {
@@ -1671,7 +1703,8 @@
       }
     }
     scrollDown();
-    setTimeout(function () { try { input.focus({ preventScroll: true }); } catch (e) { } }, 220);
+    fitPanel();
+    setTimeout(function () { fitPanel(); try { input.focus({ preventScroll: true }); } catch (e) { } }, 220);
   }
 
   function closePanel() {
@@ -1690,11 +1723,6 @@
       var r = e.getBoundingClientRect();
       var b = r.bottom + (window.pageYOffset || 0);
       if (b > bottom) bottom = b;
-    }
-    var vw = document.documentElement.clientWidth || window.innerWidth || 0;
-    if (vw > 0) {
-      var pw = Math.max(240, Math.min(378, Math.round(vw - 24)));
-      document.documentElement.style.setProperty("--ta-panel-w", pw + "px");
     }
     var capTop = Math.max(12, Math.round(bottom + 10));
     var capH = caption ? caption.offsetHeight : 0;
@@ -1823,8 +1851,17 @@
     var rt = null;
     window.addEventListener("resize", function () {
       if (rt) clearTimeout(rt);
-      rt = setTimeout(placeFab, 150);
+      rt = setTimeout(function () { placeFab(); fitPanel(); }, 150);
     });
+    window.addEventListener("orientationchange", function () {
+      setTimeout(function () { placeFab(); fitPanel(); }, 260);
+    });
+    try {
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener("resize", fitPanel);
+        window.visualViewport.addEventListener("scroll", fitPanel);
+      }
+    } catch (e) { }
     scheduleCaption();
   }
 
