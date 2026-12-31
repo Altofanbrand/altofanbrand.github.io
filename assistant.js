@@ -334,7 +334,7 @@
       askDown: "I can't reach the brand owner right now. Try again in a little while.",
       askOff: "The question service to the brand owner isn't connected yet, so I can't pass your question on right now.",
       err: "Something went wrong on my side. Try rephrasing your question.",
-      caption: "Need a hand?\nأقدر كمان أطلب مكانك لو تحب",
+      caption: "Need a hand?\nI can place your order for you too.",
       waMsg: "I'd like to know the prices of the wallets and card holders",
       waLabel: "Altofan on WhatsApp",
       captionClose: "Dismiss"
