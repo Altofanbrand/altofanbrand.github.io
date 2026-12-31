@@ -107,6 +107,8 @@
   var ASK_POLL_FOR_MS = 600000;      /* how long we keep waiting while the page is open (10 minutes) */
   var PENDING_KEY = "ta_pending_asks";   /* أسئلة مستنية رد صاحب البراند، بتفضل محفوظة حتى لو الصفحة اتقفلت */
   var PENDING_TTL_MS = 172800000;        /* 48 ساعة */
+  /* الأسعار اتأكدت من صاحب البراند (المحفظة 380، الحاملة 220) — نفس اللي في الصفحات */
+  var PRICES_CONFIRMED = true;
 
   /* شخصية الموقع: تفاحة */
   var MASCOT = '<svg viewBox="4 2 56 58" aria-hidden="true"> <defs> <radialGradient id="taApBody" cx="38%" cy="30%" r="74%"> <stop offset="0" stop-color="#f8dc6c"/><stop offset="1" stop-color="#d9981a"/> </radialGradient> </defs> <circle cx="32" cy="36" r="30" fill="#c9a45c" opacity=".15"/> <path d="M32 17 C 40 10, 52 12, 55 22 C 58 32, 56 46, 48 53 C 42 58, 36 59, 32 59 C 28 59, 22 58, 16 53 C 8 46, 6 32, 9 22 C 12 12, 24 10, 32 17 Z" fill="url(#taApBody)" stroke="#a9740f" stroke-width="1.6"/> <path d="M31.6 17.5 C 31.2 12.5, 32 7.5, 34.2 4.2" fill="none" stroke="#7a5230" stroke-width="3.6" stroke-linecap="round"/> <ellipse cx="24" cy="35" rx="4.8" ry="5.6" fill="#1a1208"/> <ellipse cx="40" cy="35" rx="4.8" ry="5.6" fill="#1a1208"/> <circle cx="25.8" cy="32.4" r="1.9" fill="#fff"/> <circle cx="41.8" cy="32.4" r="1.9" fill="#fff"/> <path d="M23.5 43.5 q8.5 9 17 0" fill="none" stroke="#1a1208" stroke-width="3.4" stroke-linecap="round"/> <ellipse cx="16" cy="42" rx="3.8" ry="2.4" fill="#e8a06a" opacity=".7"/> <ellipse cx="48" cy="42" rx="3.8" ry="2.4" fill="#e8a06a" opacity=".7"/> </svg>';
@@ -1540,7 +1542,7 @@
       /* الرد المحلي: للطلب، وللمجاملة، ولو الموديل وقع */
       function renderLocal() {
         var res = result;
-        if (res.pricey) { handToOwner(); return; }
+        if (res.pricey && !PRICES_CONFIRMED) { handToOwner(); return; }
         if (res.ask) res.text += "\n" + T[currentLang].askOff;
         var b = addBubble("b", res.text);
         addActions(b, res.actions);
