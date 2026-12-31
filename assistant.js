@@ -869,7 +869,7 @@
         "apikey": ORDER_API.key,
         "Authorization": "Bearer " + ORDER_API.key,
         "Content-Type": "application/json",
-        "Prefer": "return=representation"
+        "Prefer": "return=minimal"
       },
       body: JSON.stringify(body)
     }).then(function (res) {
@@ -878,9 +878,8 @@
           return { ok: false, ambiguous: false, id: null, notifyOk: false };
         });
       }
-      return res.json().then(function (rows) { return rows; }, function () { return null; }).then(function (rows) {
-        var row = rows && rows.length ? rows[0] : null;
-        var id = row && row.id != null ? String(row.id) : null;
+      return Promise.resolve(null).then(function () {
+        var id = null;
         return fetch(ORDER_API.notify, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
