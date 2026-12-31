@@ -598,6 +598,28 @@ const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBh
     return body;
   }
 
+  /* ===== تنبيه صاحب البراند على تليجرام بعد ما الطلب يتسجل فعلاً ===== */
+  var NOTIFY_URL = "https://altofan-assistant.altofanbrand.workers.dev/order";
+
+  function notifyShop(d) {
+    try {
+      fetch(NOTIFY_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        keepalive: true,
+        body: JSON.stringify({
+          name: d.name,
+          phone: d.phone,
+          governorate: d.governorate,
+          address: d.address,
+          product: d.product,
+          quantity: d.quantity,
+          total: String(PRICE * intQty())
+        })
+      }).catch(function () { });
+    } catch (e) { }
+  }
+
   function showDemo(body) {
     msg.hidden = false;
     msg.className = "of-msg demo";
@@ -718,6 +740,7 @@ const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBh
       body: JSON.stringify(body)
     }).then(function (res) {
       if (res.ok) {
+        notifyShop(d);
         setSending(false);
         showSuccess(d);
         return;
@@ -741,5 +764,55 @@ const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBh
 </script>
 
 <script src="assistant.js" defer></script>
+
+<!-- عارض الصور: الضغط على صورة المنتج بيفتحها في نفس الصفحة -->
+<div class="ta-lb" id="ta-lb" hidden>
+  <button class="ta-lb-x" type="button" aria-label="اقفل الصورة">×</button>
+  <img id="ta-lb-img" alt="">
+</div>
+<style>
+  .ta-lb{position:fixed;inset:0;z-index:99998;background:rgba(8,6,4,.94);display:flex;align-items:center;justify-content:center;padding:14px;overscroll-behavior:contain}
+  .ta-lb[hidden]{display:none}
+  .ta-lb img{max-width:94vw;max-height:86vh;width:auto;height:auto;object-fit:contain;border-radius:12px;box-shadow:0 22px 60px rgba(0,0,0,.65);background:#14110e}
+  .ta-lb-x{position:absolute;top:12px;left:12px;width:44px;height:44px;border-radius:50%;border:1px solid rgba(201,164,92,.55);background:rgba(0,0,0,.6);color:#e8d3a0;font-size:26px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0 0 3px}
+  .ta-lb-x:active{transform:scale(.95)}
+</style>
+<script>
+  (function () {
+    "use strict";
+    var lb = document.getElementById("ta-lb");
+    var lbImg = document.getElementById("ta-lb-img");
+    if (!lb || !lbImg) return;
+
+    function openBox(src, alt) {
+      if (!src) return;
+      lbImg.setAttribute("src", src);
+      lbImg.setAttribute("alt", alt || "");
+      lb.hidden = false;
+      document.documentElement.style.overflow = "hidden";
+    }
+
+    function closeBox() {
+      lb.hidden = true;
+      lbImg.removeAttribute("src");
+      document.documentElement.style.overflow = "";
+    }
+
+    document.addEventListener("click", function (e) {
+      var a = e.target && e.target.closest ? e.target.closest("a.photo-link") : null;
+      if (a) {
+        e.preventDefault();
+        var img = a.querySelector("img");
+        openBox(a.getAttribute("href") || (img && img.getAttribute("src")) || "", img ? img.getAttribute("alt") : "");
+        return;
+      }
+      if (e.target === lb || (e.target && e.target.className === "ta-lb-x")) closeBox();
+    }, false);
+
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && !lb.hidden) closeBox();
+    });
+  })();
+</script>
 </body>
 </html>

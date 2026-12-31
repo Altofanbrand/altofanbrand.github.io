@@ -99,13 +99,52 @@
   var ASK_TIMEOUT_MS = 15000;        /* POST timeout - keep as is */
   var ASK_ANSWER_ENDPOINT = "https://altofan-assistant.altofanbrand.workers.dev/answer";
   var ASK_POLL_EVERY_MS = 2500;      /* how often we ask for the owner's answer */
-  var ASK_POLL_FOR_MS = 90000;       /* how long we keep waiting (90 seconds) */
+  var ASK_POLL_FOR_MS = 600000;      /* how long we keep waiting while the page is open (10 minutes) */
+  var PENDING_KEY = "ta_pending_asks";   /* أسئلة مستنية رد صاحب البراند، بتفضل محفوظة حتى لو الصفحة اتقفلت */
+  var PENDING_TTL_MS = 172800000;        /* 48 ساعة */
 
   /* شخصية الموقع: تفاحة */
   var MASCOT = '<svg viewBox="4 2 56 58" aria-hidden="true"> <defs> <radialGradient id="taApBody" cx="38%" cy="30%" r="74%"> <stop offset="0" stop-color="#f8dc6c"/><stop offset="1" stop-color="#d9981a"/> </radialGradient> </defs> <circle cx="32" cy="36" r="30" fill="#c9a45c" opacity=".15"/> <path d="M32 17 C 40 10, 52 12, 55 22 C 58 32, 56 46, 48 53 C 42 58, 36 59, 32 59 C 28 59, 22 58, 16 53 C 8 46, 6 32, 9 22 C 12 12, 24 10, 32 17 Z" fill="url(#taApBody)" stroke="#a9740f" stroke-width="1.6"/> <path d="M31.6 17.5 C 31.2 12.5, 32 7.5, 34.2 4.2" fill="none" stroke="#7a5230" stroke-width="3.6" stroke-linecap="round"/> <ellipse cx="24" cy="35" rx="4.8" ry="5.6" fill="#1a1208"/> <ellipse cx="40" cy="35" rx="4.8" ry="5.6" fill="#1a1208"/> <circle cx="25.8" cy="32.4" r="1.9" fill="#fff"/> <circle cx="41.8" cy="32.4" r="1.9" fill="#fff"/> <path d="M23.5 43.5 q8.5 9 17 0" fill="none" stroke="#1a1208" stroke-width="3.4" stroke-linecap="round"/> <ellipse cx="16" cy="42" rx="3.8" ry="2.4" fill="#e8a06a" opacity=".7"/> <ellipse cx="48" cy="42" rx="3.8" ry="2.4" fill="#e8a06a" opacity=".7"/> </svg>';
 
   /* هل آخر سؤال وصل فعلاً للخدمة؟ (لو لأ، بنقول للزبون إننا مش عارفين نوصّله) */
   var lastAskDelivered = false;
+
+  /* ====== أسئلة مستنية رد صاحب البراند (بتفضل بعد قفل الصفحة) ====== */
+  function pendingList() {
+    try {
+      var arr = JSON.parse(localStorage.getItem(PENDING_KEY) || "[]");
+      if (!Array.isArray(arr)) return [];
+      var cut = Date.now() - PENDING_TTL_MS;
+      return arr.filter(function (p) { return p && p.id && (p.at || 0) > cut; });
+    } catch (e) { return []; }
+  }
+
+  function pendingSave(list) {
+    try { localStorage.setItem(PENDING_KEY, JSON.stringify((list || []).slice(-8))); } catch (e) { }
+  }
+
+  function pendingAdd(id, question) {
+    if (!id) return;
+    var list = pendingList().filter(function (p) { return p.id !== id; });
+    list.push({ id: String(id), q: String(question || ""), at: Date.now() });
+    pendingSave(list);
+  }
+
+  function pendingDrop(id) {
+    pendingSave(pendingList().filter(function (p) { return p.id !== id; }));
+  }
+
+  /* بيرجع نص الرد لو موجود، أو null */
+  function fetchOwnerAnswer(id) {
+    return fetch(ASK_ANSWER_ENDPOINT + "?id=" + encodeURIComponent(id), { cache: "no-store" })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        var a = d && (typeof d.answer === "string" ? d.answer : (d.answer && d.answer.text));
+        a = typeof a === "string" ? a.trim() : "";
+        return a || null;
+      })
+      .catch(function () { return null; });
+  }
 
   /* السؤال اللي المساعد مش عارفه: بيتبعت لصاحب البراند ويرجع نص الرد أو null */
   function askOwner(question) {
@@ -142,14 +181,9 @@
           (function tick() {
             if (Date.now() > deadline) { done(null); return; }
             setTimeout(function () {
-              fetch(ASK_ANSWER_ENDPOINT + "?id=" + encodeURIComponent(id), { cache: "no-store" })
-                .then(function (r) { return r.json(); })
-                .then(function (d) {
-                  var a = d && (typeof d.answer === "string" ? d.answer : (d.answer && d.answer.text));
-                  a = typeof a === "string" ? a.trim() : "";
-                  if (a) { done(a); } else { tick(); }
-                })
-                .catch(function () { tick(); });
+              fetchOwnerAnswer(id).then(function (a) {
+                if (a) { pendingDrop(id); done(a); } else { tick(); }
+              });
             }, ASK_POLL_EVERY_MS);
           })();
         });
@@ -163,6 +197,7 @@
         if (a) { resolve({ answer: a }); return; }
         /* سؤال جديد: بنقول للزبون إنه وصل، وبنستنى رد صاحب البراند في الخلفية */
         if (data && data.id) {
+          pendingAdd(data.id, question);
           resolve({ pending: true, wait: function () { return waitForAnswer(data.id); } });
           return;
         }
@@ -217,6 +252,66 @@
     return false;
   }
 
+  /* كلمات تأكيد/مجاملة بحتة (تمام، ماشي، أوك…) — دي مش أسئلة ومش لازم تتسأل لصاحب البراند */
+  var ACK_WORDS = words(["تمام", "تمم", "ماشي", "اوك", "اوكي", "اوكيه", "اوكا", "طيب", "حاضر", "خلاص", "اكيد", "كده", "ok", "okay", "okey", "sure", "fine", "good", "nice", "cool", "great", "perfect", "yes", "yep", "no", "لا", "لأ", "لاء", "مهتم", "شكرا", "تسلم"]);
+
+  /* علامات السؤال: لو موجودة، الرسالة مش مجاملة وبتكمل للمسار العادي */
+  var QUESTION_WORDS = words(["كام", "بكام", "بكم", "ايه", "فين", "امتي", "امتى", "ازاي", "ازاى", "ليه", "هل", "مين", "بتوصل", "بتوصلوا", "موجود", "موجودين", "متوفر", "متاح", "price", "cost", "how", "what", "where", "when", "why", "which", "who", "size", "shipping", "delivery", "available"]);
+
+  var ackIdx = 0;
+
+  function looksLikeQuestion(t) {
+    if (/[?؟]/.test(String(t))) return true;
+    return has(t, QUESTION_WORDS);
+  }
+
+  /* كلمات زيادة بتتقال مع التأكيد ومش بتغيّر المعنى */
+  var ACK_FILLER = words(["يا", "فندم", "افندم", "استاذ", "باشا", "بيه", "حضرتك", "كده", "جدا", "خالص", "اوي", "اوى", "بس", "طب", "بقي", "بقى"]);
+
+  function wordIn(w, list) {
+    for (var i = 0; i < list.length; i++) {
+      var x = list[i];
+      if (!x) continue;
+      if (w === x) return true;
+      if (x.indexOf(" ") === -1 && x.length >= 3 && w.indexOf(x) !== -1) return true;
+    }
+    return false;
+  }
+
+  /* تمام / ماشي / أوك / طيب / خلاص… رسالة قصيرة كلها مجاملة مفيهاش سؤال ولا كلام عن المنتج */
+  function isJustAck(t) {
+    if (!t) return false;
+    var toks = t.split(" ");
+    if (toks.length > 4) return false;
+    if (looksLikeQuestion(t)) return false;
+    var hit = false;
+    for (var i = 0; i < toks.length; i++) {
+      var w = toks[i];
+      if (!w) continue;
+      if (wordIn(w, ACK_WORDS)) { hit = true; continue; }
+      if (wordIn(w, ACK_FILLER)) continue;
+      return false;
+    }
+    return hit;
+  }
+
+  function ackLine(lang) {
+    var ar = [
+      "تمام 👌 تحت أمرك. لو حابب تعرف حاجة عن المحافظ أو حاملة الكروت، اسألني.",
+      "ماشي 🙌 أنا هنا لو حابب تسأل عن الأسعار أو الشحن أو المقاسات.",
+      "أوكي 👌 قولّي بس لو تحب أعرفك أكتر عن المحفظة أو حاملة الكروت."
+    ];
+    var en = [
+      "Sure 👌 I'm right here if you want anything about the wallets or card holders.",
+      "Got it 🙌 Ask me anything about prices, shipping or sizes.",
+      "Okay 👌 Tell me if you'd like to know more about the wallet or the card holder."
+    ];
+    var arr = lang === "en" ? en : ar;
+    var out = arr[ackIdx % arr.length];
+    ackIdx++;
+    return out;
+  }
+
   var K = {
     price: words(["سعر", "سعرها", "سعره", "الاسعار", "اسعار", "بكام", "بكم", "كام", "تمن", "ثمن", "price", "اجمالي", "الاجمالي", "تكلفة", "التكلفة"]),
     material: words(["جلد", "الجلد", "طبيعي", "الطبيعي", "خام", "الخام", "نوع", "صناعة", "اصلي", "leather", "خامة", "خامتها"]),
@@ -234,7 +329,7 @@
     about: words(["البراند", "براند", "عنكم", "الطوفان", "ماركة", "حكاية", "مين"]),
     stock: words(["موجود", "متوفر", "متاح", "الكمية", "ستوك", "stock", "خلص", "نفد"]),
     catalogue: words(["المنتجات", "منتجات", "عندكم", "موديلات", "انواع", "الوان", "ايه", "بتعملوا"]),
-    greet: words(["اهلا", "هاي", "هلا", "سلام", "صباح", "مساء", "ازيك", "ازيكم", "hello", "hi"]),
+    greet: words(["اهلا", "هاي", "هلا", "سلام", "صباح", "مساء", "ازيك", "ازيكم", "اخبارك", "اخبار حضرتك", "hello", "hi", "hey"]),
     thanks: words(["شكرا", "متشكر", "تسلم", "تسلمي", "thanks", "thank"]),
     help: words(["مساعدة", "ساعدني", "help", "بتعرف", "تعمل"])
   };
@@ -621,6 +716,14 @@
           "Reach the brand owner on WhatsApp — the number is at the bottom of the page. Or leave your order in the form and we'll call you."),
         actions: orderActions(products, L),
         chips: pick(L, ["الأسعار كام؟", "إزاي أطلب؟"], ["Prices?", "How do I order?"])
+      };
+    }
+
+    /* --- كلام مجاملة: «تمام»، «ماشي»، «أوك»، «طيب»… مش سؤال --- */
+    if (isJustAck(text)) {
+      return {
+        text: ackLine(L),
+        chips: chipsFor(pageProduct, L)
       };
     }
 
