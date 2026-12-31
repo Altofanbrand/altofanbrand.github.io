@@ -159,13 +159,15 @@
         lastAskDelivered = true;
         var a = data && (typeof data.answer === "string" ? data.answer : (data.answer && data.answer.text));
         a = typeof a === "string" ? a.trim() : "";
-        if (a) { resolve(a); return; }        /* إجابة محفوظة من قبل */
-        if (data && data.id) {                /* سؤال جديد - نستنى رد صاحب البراند */
-          waitForAnswer(data.id).then(resolve);
+        /* إجابة جاهزة (محفوظة من قبل): بنرد بيها على طول من غير أي كلام اعتذار */
+        if (a) { resolve({ answer: a }); return; }
+        /* سؤال جديد: بنقول للزبون إنه وصل، وبنستنى رد صاحب البراند في الخلفية */
+        if (data && data.id) {
+          resolve({ pending: true, wait: function () { return waitForAnswer(data.id); } });
           return;
         }
-        resolve(null);
-      }).catch(function () { resolve(null); });
+        resolve({ failed: true });
+      }).catch(function () { resolve({ failed: true }); });
     });
   }
 
@@ -1213,8 +1215,45 @@
     setTimeout(function () {
       typing.remove();
       var askConfigured = !!(result.ask && String(ASK_OWNER_ENDPOINT || "").trim());
+      if (result.ask && askConfigured) {
+        /* مسار "مش عندي": مفيش كلام اعتذار قبل ما نعرف الرد.
+           لو الخدمة عندها إجابة جاهزة، بنرد بيها على طول. */
+        var thinking0 = el("div", "ta-msg ta-msg-b ta-typing", "<i></i><i></i><i></i>");
+        msgs.appendChild(thinking0);
+        scrollDown();
+        askOwner(text).then(function (r) {
+          thinking0.remove();
+          var learned = r && r.answer;
+          if (learned) {
+            addBubble("b", learned);
+            history.push({ r: "b", t: learned });
+            saveHistory();
+            setChips([]);
+            setBusy(false);
+            try { input.focus({ preventScroll: true }); } catch (e) { }
+            return;
+          }
+          var line = result.text + "\n" + (r && r.pending ? T[currentLang].askPending : T[currentLang].askDown);
+          addBubble("b", line);
+          history.push({ r: "b", t: line });
+          saveHistory();
+          setChips([]);
+          setBusy(false);
+          try { input.focus({ preventScroll: true }); } catch (e) { }
+          if (r && r.pending && typeof r.wait === "function") {
+            r.wait().then(function (ownerAnswer) {
+              if (!ownerAnswer) return;
+              addBubble("b", ownerAnswer);
+              history.push({ r: "b", t: ownerAnswer });
+              saveHistory();
+              scrollDown();
+            });
+          }
+        });
+        return;
+      }
       if (result.ask) {
-        result.text += "\n" + (askConfigured ? T[currentLang].askMoment : T[currentLang].askOff);
+        result.text += "\n" + T[currentLang].askOff;
       }
       var b = addBubble("b", result.text);
       addActions(b, result.actions);
@@ -1245,21 +1284,6 @@
         return;
       }
 
-      /* مسار "مش عندي": بنسأل صاحب البراند وبنستنى رده */
-      var thinking = el("div", "ta-msg ta-msg-b ta-typing", "<i></i><i></i><i></i>");
-      msgs.appendChild(thinking);
-      scrollDown();
-      askOwner(text).then(function (ownerAnswer) {
-        thinking.remove();
-        var reply;
-        reply = ownerAnswer || (lastAskDelivered ? T[currentLang].askPending : T[currentLang].askDown);
-        addBubble("b", reply);
-        history.push({ r: "b", t: reply });
-        saveHistory();
-        setChips([]);
-        setBusy(false);
-        try { input.focus({ preventScroll: true }); } catch (e) { }
-      });
     }, 320 + Math.min(400, result.text.length * 4));
   }
 
