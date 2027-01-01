@@ -37,7 +37,9 @@ const parts = [
   varBlock('CARD_ALIASES'), varBlock('WALLET_ALIASES'),
   src.slice(src.indexOf('var QTY_MAP'), src.indexOf('})();', src.indexOf('var QTY_MAP')) + 5),
   fn('norm'), fn('words'), fn('has'), fn('quantities'), fn('orderPickProduct'),
-  fn('orderPhone'), fn('orderYes'), fn('orderNo'), fn('orderFixChips'),
+  fn('orderPhone'), fn('orderYes'), fn('orderNo'), fn('orderFixChips'), fn('isGovernorateOnly'), fn('orderMissing'), fn('orderClaim'),
+  src.slice(src.indexOf('var GOVS'), src.indexOf(']);', src.indexOf('var GOVS'))+3),
+  src.slice(src.indexOf('var CLAIM_RE'), src.indexOf('function orderClaim')),
   src.slice(src.indexOf('var ORDER_TXT = {'), src.indexOf('\n  };', src.indexOf('var ORDER_TXT = {')) + 4),
   fn('ot'), fn('orderReset'), fn('orderSummary'), fn('orderQty'), fn('orderFlow'), fn('deLoop')
 ];
@@ -60,7 +62,7 @@ function pageProduct(){return currentPageProduct==='card'?P_CARD:(currentPagePro
 `;
 
 const api = new Function(stubs + parts.join('\n') + `
-  return {orderPhone,orderYes,orderNo,orderQty,orderFlow,orderSummary,orderReset,deLoop,ORDER,P_WALLET,P_CARD,SHOP,startAt,pageProduct};
+  return {orderPhone,orderYes,orderNo,orderQty,orderFlow,orderSummary,orderReset,deLoop,ORDER,P_WALLET,P_CARD,SHOP,startAt,pageProduct,isGovernorateOnly,orderMissing,orderClaim};
   function startAt(step, data) {
     ORDER.active = true; ORDER.step = step; ORDER.fixing = false;
     ORDER.data = data || {product:P_WALLET, qty:0, name:'', phone:'', gov:'', address:''};
@@ -174,6 +176,37 @@ api.orderReset();
 api.startAt('confirm', { product: api.P_WALLET, qty: 1, name: 'اسم', phone: '01012345678', gov: 'ج', address: 'عنوان طويل 12' });
 for (let i = 0; i < 3; i++) api.deLoop('تمم', { text: 'قولّي أيوه أو لأ', chips: [] }, 'ar');
 t('لسه على التأكيد والبيانات موجودة', api.ORDER.active === true && api.ORDER.step === 'confirm' && api.ORDER.data.phone === '01012345678');
+
+
+console.log('== ١٤) محافظة لوحدها مش عنوان ==');
+r = run('card', ['واحدة', 'هدى', '01012345678', 'الشرقية']);
+t('سأل المحافظة الأول؟ لا — المحافظة اتسجلت', r.data.gov === 'الشرقية', r.data.gov);
+t('رد بطلب العنوان بالتفصيل', /العنوان بالتفصيل/.test(r.said[r.said.length - 1].bot || ''), r.said[r.said.length - 1].bot);
+t('مفيش تأكيد ومفيش إرسال', r.submitted === false && r.step === 'address', r.step);
+t('العنوان ما اتكتبش غلط', !r.data.address, r.data.address);
+
+console.log('== ١٥) محافظة لوحدها بعد ما العنوان اتسجل ==');
+api.currentPageProduct = 'card';
+api.orderReset();
+api.startAt('address', { product: api.P_CARD, qty: 1, name: 'هدى', phone: '01012345678', gov: '', address: '' });
+let rr2 = api.orderFlow('الشرقية نابورب', 'ar');
+t('«الشرقية نابورب» مش عنوان', api.ORDER.step === 'address' && !rr2.submit, api.ORDER.step);
+t('مفيش ملخص طلب', !/أبعتهالك|الاسم:|الموبايل:/.test(rr2.text || ''), rr2.text);
+
+console.log('== ١٦) مستحيل يتأكد الطلب وفي حقل ناقص ==');
+api.orderReset();
+api.startAt('address', { product: api.P_CARD, qty: 1, name: 'هدى', phone: '', gov: '', address: '' });
+let rr3 = api.orderFlow('شارع الهرم 5 الدور التالت', 'ar');
+t('رجع يسأل الرقم مش يأكد', api.ORDER.step === 'phone', api.ORDER.step);
+t('مفيش ملخص', !/أبعتهالك/.test(rr3.text || ''), rr3.text);
+t('orderMissing بيكشف الناقص', api.orderMissing() === 'phone', api.orderMissing());
+
+console.log('== ١٧) الموديل بيدّعي إن الطلب اتسجل ==');
+t('كشف «حاملة الكروت هيوصلك خلال يومين»', api.orderClaim('تمام، الشرقية — أبو كبير، حاملة الكروت هيوصلك خلال يومين لأربعة أيام، والدفع كاش للمندوب لما تستلم. منورنا يا فندم') === true);
+t('كشف «طلبك اتسجل»', api.orderClaim('تم، طلبك اتسجل. هنكلمك على رقمك.') === true);
+t('كشف جمع بيانات التوصيل', api.orderClaim('ابعتلي اسمك بالكامل ورقم الموبايل والعنوان بالتفصيل') === true);
+t('رد عادي مش ادعاء', api.orderClaim('المحفظة 380 جنيه والشحن 40، يعني 420. تحب أطلبها لك؟') === false);
+t('رد عن الضمان مش ادعاء', api.orderClaim('الضمان 6 شهور والاستبدال خلال 10 أيام من الاستلام.') === false);
 
 console.log('\n' + (fail ? ('FAILED ' + fail + ' of ' + (pass + fail)) : ('ALL PASS ' + pass + ' checks')));
 if (fail) { console.log('\nاللي فشل:'); failures.forEach((f) => console.log('  - ' + f)); }

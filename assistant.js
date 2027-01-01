@@ -931,6 +931,7 @@
       phoneBad: "الرقم مش مظبوط. لازم موبايل مصري: يبدأ بـ 010 أو 011 أو 012 أو 015 ويكون 11 رقم.",
       gov: "المحافظة / المنطقة؟",
       address: "العنوان بالتفصيل: الشارع ورقم العمارة.",
+      addressAgain: "تمام، سجلت المحافظة. ناقص العنوان بالتفصيل: الشارع ورقم العمارة عشان الطلب يوصلك.",
       summary: "خليني أتأكد معاك:",
       askConfirm: "أبعتهالك؟",
       yes: "أيوه، ابعت الطلب",
@@ -965,6 +966,7 @@
       phoneBad: "That number doesn't look right. It has to be an Egyptian mobile: 010, 011, 012 or 015, 11 digits in total.",
       gov: "Which governorate / area?",
       address: "The full address: street and building number.",
+      addressAgain: "Got the governorate. Now the full address: street and building number, so it reaches you.",
       summary: "Let me check it with you:",
       askConfirm: "Shall I send it?",
       yes: "Yes, send it",
@@ -1105,6 +1107,42 @@
   }
 
   /* حقول الطلب اللي الزبون يقدر يعدّلها */
+  /* محافظات مصر — بنستخدمها عشان نعرف إن الزبون أدّى محافظة مش عنوان */
+  var GOVS = words(["القاهرة", "الجيزة", "الإسكندرية", "الاسكندرية", "الدقهلية", "الشرقية", "الشرقيه", "القليوبية",
+    "المنوفية", "الغربية", "كفر الشيخ", "البحيرة", "دمياط", "بورسعيد", "الإسماعيلية", "السويس", "شمال سيناء",
+    "جنوب سيناء", "الفيوم", "بني سويف", "المنيا", "أسيوط", "اسيوط", "سوهاج", "قنا", "الأقصر", "أسوان", "اسوان",
+    "البحر الأحمر", "الوادي الجديد", "مطروح", "حلوان", "6 أكتوبر", "الشيخ زايد", "مدينة نصر", "المعادي"]);
+
+  function isGovernorateOnly(txt) {
+    var t = norm(txt);
+    if (!t || t.split(" ").length > 3) return false;
+    if (/\d/.test(t)) return false;
+    return has(t, GOVS);
+  }
+
+  /* كل الحقول المطلوبة موجودة وصحيحة؟ بيرجع اسم أول حقل ناقص أو "" */
+  function orderMissing() {
+    var d = ORDER.data || {};
+    if (!d.product) return "product";
+    if (!d.qty) return "qty";
+    if (!d.name || d.name.length < 2) return "name";
+    if (!/^01[0125][0-9]{8}$/.test(d.phone || "")) return "phone";
+    if (!d.gov || d.gov.length < 2) return "gov";
+    if (!d.address || d.address.length < 6) return "address";
+    return "";
+  }
+
+  /* الموديل بيدّعي إن الطلب اتسجل أو بيجمع بيانات توصيل بنفسه؟ ده مش من حقه */
+  var CLAIM_RE = /(طلبك|طلب حضرتك|هيوصلك|هيوصل لك|هيوصلک|اتسجل|تم التسجيل|تم الطلب|هنكلمك على|شكرا لطلبك|شكرًا لطلبك|منورنا)/;
+  var COLLECT_RE = /(اسمك|الاسم بالكامل|اسم حضرتك|رقم الموبايل|رقمك|رقم حضرتك|العنوان بالتفصيل|عنوانك|عنوان حضرتك|المحافظة|محافظتك)/;
+  function orderClaim(txt) {
+    var a = String(txt || "");
+    if (CLAIM_RE.test(a)) return true;
+    /* بيسأل على بيانات توصيل = بيبدأ طلب من دماغه، والمسار الحقيقي هو اللي يعمل كده */
+    if (COLLECT_RE.test(a) && /(ابعتلي|قولّي|اديني|اكتبلي|عايز|محتاج|يلا|نكمل)/.test(a)) return true;
+    return false;
+  }
+
   function orderFixChips(lang) {
     return pick(lang,
       ["الاسم", "الرقم", "المحافظة", "العنوان", "الكمية"],
@@ -1180,13 +1218,17 @@
     function next(field) {
       if (ORDER.fixing) {
         ORDER.fixing = false;
-        ORDER.step = "confirm";
-        return { text: orderSummary(lang), chips: [ot(lang, "yes"), ot(lang, "no")] };
+        return confirmNow();
       }
       ORDER.step = field;
       return { text: ot(lang, field), chips: field === "qty" ? ["1", "2", "3"] : [] };
     }
     function confirmNow() {
+      var missing = orderMissing();
+      if (missing) {
+        ORDER.step = missing;
+        return { text: ot(lang, missing), chips: missing === "qty" ? ["1", "2", "3"] : [] };
+      }
       ORDER.step = "confirm";
       return { text: orderSummary(lang), chips: [ot(lang, "yes"), ot(lang, "no")] };
     }
@@ -1244,7 +1286,12 @@
 
     if (ORDER.step === "address") {
       var ad = String(text || "").trim().replace(/\s+/g, " ");
-      if (ad.length < 6) return { text: ot(lang, "address"), chips: [] };
+      /* محافظة لوحدها مش عنوان: بنسجلها كمحافظة ونطلب العنوان بالتفصيل */
+      if (isGovernorateOnly(ad)) {
+        if (!ORDER.data.gov) ORDER.data.gov = ad;
+        return { text: ot(lang, "addressAgain"), chips: [] };
+      }
+      if (ad.length < 6 || ad.split(" ").length < 2) return { text: ot(lang, "address"), chips: [] };
       ORDER.data.address = ad;
       ORDER.step = "confirm";
       return confirmNow();
@@ -1851,6 +1898,15 @@
 
       /* 3) أي سؤال تاني: الموديل هو اللي بيرد، ومقيّد ببيانات المتجر */
       smartAnswer(text).then(function (ai) {
+        /* الموديل بيدّعي إن الطلب اتسجل أو بيجمع بيانات توصيل من دماغه؟
+           ممنوع: بنرمي رده ونشغّل مسار الطلب الحقيقي اللي بيسأل ويسجّل فعلاً */
+        if (ai && ai.answer && orderClaim(ai.answer)) {
+          aiTurn.text = "";
+          aiTurn.n = 0;
+          var of = startOrderFlow(currentLang);
+          say(of.text, of.actions, of.chips);
+          return;
+        }
         if (ai && ai.answer) {
           /* نفس الرد مرتين ورا بعض = لوب. المرة الأولى نوضّح، والتانية نحول لصاحب البراند */
           if (ai.answer === aiTurn.text) {
