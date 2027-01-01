@@ -938,6 +938,8 @@
       needYesNo: "قولّي «أيوه» أبعته، أو «لأ» نعدّل حاجة قبل ما يتبعت.",
       fixAsk: "تمام، تحب تعدّل إيه؟ الاسم، ولا الرقم، ولا المحافظة، ولا العنوان، ولا الكمية؟",
       fixNo: "قولّي تعديل إيه: الاسم، الرقم، المحافظة، العنوان، أو الكمية.",
+      switched: "ماشي، غيرتها. كام واحدة؟",
+      oneAtATime: "الطلب الواحد بيبقى منتج واحد. تحب نبدأ بأنهي واحد؟ والتاني نعمله في طلب بعده على طول.",
       cancelled: "ماشي، مفيش حاجة اتبعتت. أنا موجود لو غيرت رأيك.",
       sending: "ببعته…",
       ok: function (id) { return "تم، طلبك اتسجل. رقم الطلب #" + id + ". هنكلمك على " + ORDER.data.phone + " نأكد التوصيل."; },
@@ -970,6 +972,8 @@
       needYesNo: "Say “yes” and I'll send it, or “no” to change something first.",
       fixAsk: "Sure, what would you like to change: name, phone, governorate, address or quantity?",
       fixNo: "Tell me what to change: name, phone, governorate, address or quantity.",
+      switched: "Switched. How many?",
+      oneAtATime: "One product per order. Which shall we start with? We can do the other straight after.",
       cancelled: "No problem, nothing was sent. I'm here if you change your mind.",
       sending: "Sending it…",
       ok: function (id) { return "Done, your order is placed. Order number #" + id + ". We'll call you on " + ORDER.data.phone + " to confirm delivery."; },
@@ -1077,6 +1081,8 @@
     if (s.indexOf("+20") === 0) s = "0" + s.slice(3);
     else if (s.indexOf("0020") === 0) s = "0" + s.slice(4);
     else if (s.length === 12 && s.indexOf("20") === 0) s = "0" + s.slice(2);
+    /* ناس بتكتب الرقم من غير الصفر: 1012345678 */
+    else if (s.length === 10 && /^1[0125][0-9]{8}$/.test(s)) s = "0" + s;
     return s;
   }
 
@@ -1192,6 +1198,9 @@
     }
 
     if (ORDER.step === "product") {
+      if (has(t, words(CARD_ALIASES)) && has(t, words(WALLET_ALIASES))) {
+        return { text: ot(lang, "oneAtATime"), chips: orderProductChips(lang) };
+      }
       var p = orderPickProduct(text);
       if (!p) p = pageProduct();
       if (!p) return { text: ot(lang, "pick"), chips: orderProductChips(lang) };
@@ -1200,6 +1209,12 @@
     }
 
     if (ORDER.step === "qty") {
+      /* لو غيّر المنتج وهو في الخطوة دي، بنمشي باختياره الجديد */
+      var wantCard = has(t, words(CARD_ALIASES));
+      var wantWallet = has(t, words(WALLET_ALIASES));
+      if (wantCard && wantWallet) return { text: ot(lang, "oneAtATime"), chips: orderProductChips(lang) };
+      if (wantCard && ORDER.data.product !== P_CARD) { ORDER.data.product = P_CARD; return { text: ot(lang, "switched"), chips: ["1", "2", "3"] }; }
+      if (wantWallet && ORDER.data.product !== P_WALLET) { ORDER.data.product = P_WALLET; return { text: ot(lang, "switched"), chips: ["1", "2", "3"] }; }
       var q = orderQty(text);
       if (!q) return { text: ot(lang, "qty"), chips: ["1", "2", "3"] };
       ORDER.data.qty = q;
@@ -1238,6 +1253,10 @@
     /* تأكيد الطلب: أي «أيوه/تمم/تمام/خلاص/اكد» بيبعت الطلب فعلًا، ومش بيرجع للأول أبدًا */
     if (ORDER.step === "confirm") {
       /* النفي الأول: «مش تمام» فيها كلمة تمام، ومينفعش تتبعت طلب غلط */
+      if (has(t, words(["غلط", "مش صح", "فيه غلط", "تعديل", "عدل", "مش مظبوط"]))) {
+        ORDER.step = "fix";
+        return { text: ot(lang, "fixAsk"), chips: orderFixChips(lang) };
+      }
       if (orderNo(text)) {
         ORDER.step = "fix";
         return { text: ot(lang, "fixAsk"), chips: orderFixChips(lang) };
@@ -1248,6 +1267,10 @@
 
     /* تعديل حقل قبل الإرسال */
     if (ORDER.step === "fix") {
+      if (has(t, words(["الغاء", "بلاش", "خلاص الغيه", "cancel"]))) {
+        orderReset();
+        return { text: ot(lang, "cancelled"), actions: orderActions(PRODUCTS, lang), chips: chipsFor(currentPageProduct, lang) };
+      }
       if (has(t, words(["اسم", "الاسم", "name"]))) { ORDER.fixing = true; ORDER.step = "name"; return { text: ot(lang, "name"), chips: [] }; }
       if (has(t, words(["رقم", "الرقم", "موبايل", "تليفون", "phone", "number"]))) { ORDER.fixing = true; ORDER.step = "phone"; return { text: ot(lang, "phone"), chips: [] }; }
       if (has(t, words(["محافظه", "المحافظه", "منطقه", "gov", "governorate"]))) { ORDER.fixing = true; ORDER.step = "gov"; return { text: ot(lang, "gov"), chips: [] }; }

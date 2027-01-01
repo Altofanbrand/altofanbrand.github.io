@@ -1,29 +1,50 @@
+/* اختبار كامل لمسار الطلب: بيقرا assistant.js الحقيقي ويشغّل نفس الدوال اللي في الصفحة.
+   ما بيلمسش الشبكة ولا Supabase — بيتأكد من القرار والبيانات اللي هتتبعت. */
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const src=fs.readFileSync(path.join(__dirname,'..','assistant.js'),'utf8');
-/* اختبار منطق الطلب: أرقام عربي، تأكيد بكلمة واحدة، وتعديل بدل الإلغاء. ما بيلمسش الشبكة. */
-function block(startIdx){
-  let i=src.indexOf('{', startIdx), depth=0, j=i;
-  for(; j<src.length; j++){ const c=src[j]; if(c==='{')depth++; else if(c==='}'){depth--; if(depth===0){j++;break;} } }
+const src = fs.readFileSync(path.join(__dirname, '..', 'assistant.js'), 'utf8');
+
+function block(startIdx) {
+  let i = src.indexOf('{', startIdx), depth = 0, j = i;
+  for (; j < src.length; j++) {
+    const c = src[j];
+    if (c === '{') depth++;
+    else if (c === '}') { depth--; if (depth === 0) { j++; break; } }
+  }
   return src.slice(startIdx, j);
 }
-function fn(name){
-  const i=src.indexOf('function '+name+'(');
-  if(i<0) throw new Error('missing '+name);
+function fn(name) {
+  const i = src.indexOf('function ' + name + '(');
+  if (i < 0) throw new Error('missing ' + name);
   return block(i);
 }
-const parts=[
-  src.slice(src.indexOf('var AR_DIGITS'), src.indexOf('};', src.indexOf('var AR_DIGITS'))+2),
-  fn('norm'), fn('words'), fn('has'), fn('quantities'), fn('orderPhone'), fn('orderYes'), fn('orderNo'), fn('orderFixChips'),
-  src.slice(src.indexOf('var ORDER_TXT = {'), src.indexOf('\n  };', src.indexOf('var ORDER_TXT = {'))+4),
-  src.slice(src.indexOf('var QTY_MAP'), src.indexOf('})();', src.indexOf('var QTY_MAP'))+5),
+function varBlock(name) {
+  const i = src.indexOf('var ' + name + ' =');
+  if (i < 0) throw new Error('missing var ' + name);
+  const eq = src.indexOf('=', i);
+  const rest = src.slice(eq + 1).trimStart();
+  if (rest[0] === '[') {
+    const end = src.indexOf('];', eq);
+    return src.slice(i, end + 2) + '\n';
+  }
+  return src.slice(i, src.indexOf('\n', i) + 1);
+}
+
+const parts = [
+  src.slice(src.indexOf('var AR_DIGITS'), src.indexOf('};', src.indexOf('var AR_DIGITS')) + 2),
+  varBlock('CARD_ALIASES'), varBlock('WALLET_ALIASES'),
+  src.slice(src.indexOf('var QTY_MAP'), src.indexOf('})();', src.indexOf('var QTY_MAP')) + 5),
+  fn('norm'), fn('words'), fn('has'), fn('quantities'), fn('orderPickProduct'),
+  fn('orderPhone'), fn('orderYes'), fn('orderNo'), fn('orderFixChips'),
+  src.slice(src.indexOf('var ORDER_TXT = {'), src.indexOf('\n  };', src.indexOf('var ORDER_TXT = {')) + 4),
   fn('ot'), fn('orderReset'), fn('orderSummary'), fn('orderQty'), fn('orderFlow'), fn('deLoop')
 ];
-const stubs=`
-var P_WALLET={id:'wallet',name:'المحفظة',short:'المحفظة',price:380};
-var P_CARD={id:'card',name:'حاملة الكروت',short:'حاملة الكروت',price:220};
+
+const stubs = `
+var P_WALLET={id:'wallet',name:'المحفظة الكلاسيك',nameEn:'Classic wallet',short:'المحفظة',price:380};
+var P_CARD={id:'card',name:'حاملة الكروت',nameEn:'Card holder',short:'حاملة الكروت',price:220};
 var SHOP={shipping:40};
 var PRODUCTS=[P_WALLET,P_CARD];
 var currentLang='ar', currentPageProduct='wallet';
@@ -34,59 +55,126 @@ function moneyIn(l,n){return l==='en'?(n+' EGP'):(n+' ج.م');}
 function pName(p,l){return l==='en'?(p.nameEn||p.name):p.name;}
 function orderActions(){return [];}
 function chipsFor(){return [];}
-function orderProductChips(){return [];}
-function pageProduct(){return P_WALLET;}
-function orderPickProduct(){return null;}
-
+function orderProductChips(){return ['المحفظة 380 ج.م','حاملة الكروت 220 ج.م','لأ، هعمله بنفسي'];}
+function pageProduct(){return currentPageProduct==='card'?P_CARD:(currentPageProduct==='wallet'?P_WALLET:null);}
 `;
-const code = stubs + parts.join('\n');
-const api = new Function(code + `
-  return {orderPhone,orderYes,orderNo,orderQty,orderFlow,orderSummary,ORDER,orderReset,deLoop,P_WALLET,P_CARD};
+
+const api = new Function(stubs + parts.join('\n') + `
+  return {orderPhone,orderYes,orderNo,orderQty,orderFlow,orderSummary,orderReset,deLoop,ORDER,P_WALLET,P_CARD,SHOP,startAt,pageProduct};
+  function startAt(step, data) {
+    ORDER.active = true; ORDER.step = step; ORDER.fixing = false;
+    ORDER.data = data || {product:P_WALLET, qty:0, name:'', phone:'', gov:'', address:''};
+  }
 `)();
 
-let pass=0, fail=0;
-function t(name, cond, extra){ if(cond){pass++;console.log('  PASS '+name);} else {fail++;console.log('  FAIL '+name+(extra?'  -> '+extra:''));} }
+let pass = 0, fail = 0;
+const failures = [];
+function t(name, cond, extra) {
+  if (cond) { pass++; console.log('  PASS ' + name); }
+  else { fail++; failures.push(name + (extra ? '  -> ' + extra : '')); console.log('  FAIL ' + name + (extra ? '  -> ' + extra : '')); }
+}
 
-console.log('== digits and validation ==');
-t('arabic-indic phone', api.orderPhone('٠١٠١٢٣٤٥٦٧٨')==='01012345678', api.orderPhone('٠١٠١٢٣٤٥٦٧٨'));
-t('arabic-indic with spaces', api.orderPhone('٠١٠ ١٢٣٤ ٥٦٧٨')==='01012345678', api.orderPhone('٠١٠ ١٢٣٤ ٥٦٧٨'));
-t('persian digits', api.orderPhone('۰۱۰۱۲۳۴۵۶۷۸')==='01012345678', api.orderPhone('۰۱۰۱۲۳۴۵۶۷۸'));
-t('dashes', api.orderPhone('010-1234-5678')==='01012345678', api.orderPhone('010-1234-5678'));
-t('+20 arabic', api.orderPhone('+٢٠١٠١٢٣٤٥٦٧٨')==='01012345678', api.orderPhone('+٢٠١٠١٢٣٤٥٦٧٨'));
-t('arabic qty ٢', api.orderQty('٢')===2, String(api.orderQty('٢')));
+/* بيشغّل محادثة كاملة: خطوات بالترتيب، وبيرجع النصوص وقرار الإرسال */
+function run(pageProduct, steps) {
+  api.currentPageProduct = pageProduct || 'wallet';
+  api.orderReset();
+  const p = api.pageProduct();
+  api.startAt(p ? 'qty' : 'product', { product: p || null, qty: 0, name: '', phone: '', gov: '', address: '' });
+  const said = [];
+  let submitted = false;
+  for (const step of steps) {
+    const r = api.orderFlow(step, 'ar') || {};
+    said.push({ user: step, bot: r.text, submit: !!r.submit, step: api.ORDER.step });
+    if (r.submit) { submitted = true; break; }
+  }
+  return { said, submitted, data: api.ORDER.data, step: api.ORDER.step, active: api.ORDER.active };
+}
 
-console.log('== full order with arabic digits and one-word confirmation ==');
-api.orderReset(); api.ORDER.active=true; api.ORDER.step='qty'; api.ORDER.data={product:api.P_WALLET,qty:0,name:'',phone:'',gov:'',address:''};
-let r=api.orderFlow('٢','ar'); t('qty 2 accepted', api.ORDER.data.qty===2, r.text);
-r=api.orderFlow('عبدالرحمن رمضان','ar'); t('name', api.ORDER.data.name==='عبدالرحمن رمضان', r.text);
-r=api.orderFlow('٠١٠١٢٣٤٥٦٧٨','ar'); t('phone in arabic digits accepted', api.ORDER.data.phone==='01012345678', r.text);
-r=api.orderFlow('القاهرة','ar'); t('gov', api.ORDER.data.gov==='القاهرة', r.text);
-r=api.orderFlow('شارع التحرير 12 الدور 3','ar'); t('address -> confirm step', api.ORDER.step==='confirm', api.ORDER.step);
-t('summary shows the phone', r.text.indexOf('01012345678')!==-1);
-r=api.orderFlow('تمم','ar'); t('"تمم" submits', r.submit===true, JSON.stringify(r).slice(0,120));
+console.log('== ١) الأرقام: عربي، فارسي، مسافات، شرطات، من غير صفر، +20 ==');
+t('٠١٠١٢٣٤٥٦٧٨', api.orderPhone('٠١٠١٢٣٤٥٦٧٨') === '01012345678', api.orderPhone('٠١٠١٢٣٤٥٦٧٨'));
+t('٠١٠ ١٢٣٤ ٥٦٧٨', api.orderPhone('٠١٠ ١٢٣٤ ٥٦٧٨') === '01012345678');
+t('۰۱۰۱۲۳۴۵۶۷۸ فارسي', api.orderPhone('۰۱۰۱۲۳۴۵۶۷۸') === '01012345678');
+t('010-1234-5678', api.orderPhone('010-1234-5678') === '01012345678');
+t('+٢٠١٠١٢٣٤٥٦٧٨', api.orderPhone('+٢٠١٠١٢٣٤٥٦٧٨') === '01012345678');
+t('من غير الصفر 1012345678', api.orderPhone('1012345678') === '01012345678', api.orderPhone('1012345678'));
+t('(٠١٠) ١٢٣٤٥٦٧٨', api.orderPhone('(٠١٠) ١٢٣٤٥٦٧٨') === '01012345678');
+t('رقم غلط ٠١٠١٢٣', api.orderPhone('٠١٠١٢٣') !== '01012345678');
 
-console.log('== typos and one-word yes ==');
-['تمام','تمم','تمااام','أيوه','اه','أكد','اكد الطلب','خلاص','ماشي','أوكي','yes'].forEach(function(w){
-  api.orderReset(); api.ORDER.active=true; api.ORDER.step='confirm'; api.ORDER.data={product:api.P_WALLET,qty:1,name:'ا',phone:'01012345678',gov:'ج',address:'عنوان طويل'};
-  const rr=api.orderFlow(w,'ar'); t('confirm accepts "'+w+'"', rr.submit===true, rr.text);
-});
+console.log('== ٢) الكمية بالكلام وبالأرقام ==');
+t('واحدة = 1', api.orderQty('واحدة') === 1, String(api.orderQty('واحدة')));
+t('اتنين = 2', api.orderQty('اتنين') === 2, String(api.orderQty('اتنين')));
+t('٢ = 2', api.orderQty('٢') === 2);
+t('2 = 2', api.orderQty('2') === 2);
+t('تلاتة = 3', api.orderQty('تلاتة') === 3);
 
-console.log('== refusal at confirmation goes to correction, not cancel ==');
-api.orderReset(); api.ORDER.active=true; api.ORDER.step='confirm'; api.ORDER.data={product:api.P_WALLET,qty:1,name:'اسم',phone:'01012345678',gov:'القاهرة',address:'عنوان طويل'};
-r=api.orderFlow('لأ','ar'); t('"لأ" -> fix step, order still alive', api.ORDER.step==='fix' && api.ORDER.active===true, api.ORDER.step);
-r=api.orderFlow('الرقم','ar'); t('picks the phone field', api.ORDER.step==='phone', api.ORDER.step);
-r=api.orderFlow('٠١١٢٢٣٣٤٤٥٥','ar'); t('new phone saved and back to confirm', api.ORDER.data.phone==='01122334455' && api.ORDER.step==='confirm', api.ORDER.step);
-t('summary carries the corrected phone', r.text.indexOf('01122334455')!==-1);
-api.ORDER.step='confirm';
-r=api.orderFlow('مش تمام','ar'); t('"مش تمام" -> fix step', api.ORDER.step==='fix', api.ORDER.step);
+console.log('== ٣) تأكيد بكلمة واحدة ==');
+for (const w of ['تمم', 'تمام', 'تمااام', 'أيوه', 'اه', 'أكد', 'اكد الطلب', 'خلاص', 'ماشي', 'أوكي', 'yes', 'ابعت']) {
+  api.currentPageProduct = 'wallet';
+  api.orderReset();
+  api.startAt('confirm', { product: api.P_WALLET, qty: 1, name: 'اسم', phone: '01012345678', gov: 'القاهرة', address: 'عنوان طويل 12' });
+  const r = api.orderFlow(w, 'ar');
+  t('«' + w + '» بيبعت', r.submit === true, r.text);
+}
 
-console.log('== deLoop never restarts an order ==');
-api.orderReset(); api.ORDER.active=true; api.ORDER.step='confirm'; api.ORDER.data={product:api.P_WALLET,qty:1,name:'اسم',phone:'01012345678',gov:'ج',address:'عنوان طويل'};
-api.deLoop('تمم',{text:'قولّي أيوه أو لأ',chips:[]},'ar');
-api.deLoop('تمم',{text:'قولّي أيوه أو لأ',chips:[]},'ar');
-const rr=api.deLoop('تمم',{text:'قولّي أيوه أو لأ',chips:[]},'ar');
-t('still at confirm after a repeat', api.ORDER.active===true && api.ORDER.step==='confirm', api.ORDER.step+' / '+String(rr.text).slice(0,40));
-t('did not reset the collected data', api.ORDER.data && api.ORDER.data.phone==='01012345678');
+console.log('== ٤) رفض في التأكيد = تعديل، مش إرسال ومش إلغاء ==');
+for (const w of ['لأ', 'لا', 'مش تمام', 'غلط']) {
+  api.orderReset();
+  api.startAt('confirm', { product: api.P_WALLET, qty: 1, name: 'اسم', phone: '01012345678', gov: 'القاهرة', address: 'عنوان طويل 12' });
+  const r = api.orderFlow(w, 'ar');
+  t('«' + w + '» -> خطوة تعديل', api.ORDER.step === 'fix' && !r.submit && api.ORDER.active, api.ORDER.step);
+}
 
-console.log('\n'+(fail?('FAILED '+fail+' of '+(pass+fail)):('ALL PASS '+pass+' checks')));
-process.exit(fail?1:0);
+console.log('== ٥) طلب كامل من الأول زي الزبون الحقيقي ==');
+let r = run('wallet', ['٢', 'عبدالرحمن رمضان', '٠١٠١٢٣٤٥٦٧٨', 'القاهرة', 'شارع التحرير 12 الدور 3', 'تمم']);
+t('الطلب اتبعت', r.submitted === true);
+t('الكمية 2', r.data.qty === 2, String(r.data.qty));
+t('الرقم اتظبط', r.data.phone === '01012345678', r.data.phone);
+t('المنتج صح', r.data.product.id === 'wallet');
+
+console.log('== ٦) تصحيح الرقم في نص الطلب وبعدين تأكيد ==');
+r = run('card', ['واحدة', 'أحمد', '٠١٠١٢٣٤٥٦٧٨', 'الجيزة', 'شارع الهرم 5', 'لأ', 'الرقم', '٠١١٢٢٣٣٤٤٥٥', 'تمم']);
+t('اتعدّل وبعدين اتبعت', r.submitted === true);
+t('الرقم الجديد هو اللي اتبعت', r.data.phone === '01122334455', r.data.phone);
+t('الاسم ما اتغيرش', r.data.name === 'أحمد', r.data.name);
+
+console.log('== ٧) تغيير المنتج في نص الطلب ==');
+r = run('wallet', ['المحفظة', 'اتنين', 'منى', '01012345678', 'القاهرة', 'شارع 9', 'تمم']);
+t('منتج واحد اتبعت', r.submitted === true);
+r = run('wallet', ['عايز حاملة الكروت', 'واحدة', 'منى', '01012345678', 'القاهرة', 'شارع 9', 'تمم']);
+t('بدّل لحاملة الكروت', r.data.product.id === 'card', r.data.product && r.data.product.id);
+
+console.log('== ٨) اتنين من نفس المنتج ==');
+r = run('wallet', ['اتنين', 'سامي', '01012345678', 'القاهرة', 'شارع 9', 'تمام']);
+t('الكمية 2', r.data.qty === 2);
+t('الإجمالي 800 (380×2 + 40)', r.data.product.price * r.data.qty + api.SHOP.shipping === 800, String(r.data.product.price * r.data.qty + api.SHOP.shipping));
+
+console.log('== ٩) المنتجين مع بعض: طلب واحد لكل منتج ==');
+r = run('wallet', ['عايز المحفظة وحاملة الكروت']);
+t('بيسأل يبدأ بأنهي واحد', /منتج واحد|أنهي واحد|انهي واحد/.test(r.said[0].bot || ''), r.said[0].bot);
+t('ما اتبعتش حاجة', r.submitted === false);
+
+console.log('== ١٠) زبون سكت ومأكدش ==');
+r = run('wallet', ['واحدة', 'هدى', '01012345678', 'القاهرة', 'شارع 9']);
+t('مفيش إرسال', r.submitted === false);
+t('الطلب لسه مفتوح على التأكيد', r.active === true && r.step === 'confirm', r.step);
+
+console.log('== ١١) اسم فيه إيموجي ==');
+r = run('card', ['واحدة', 'أحمد 😍', '01012345678', 'القاهرة', 'شارع 9', 'تمم']);
+t('الاسم بالإيموجي اتقبل', r.submitted === true && r.data.name.indexOf('أحمد') === 0, r.data.name);
+
+console.log('== ١٢) إلغاء من خطوة التعديل ==');
+api.orderReset();
+api.startAt('confirm', { product: api.P_WALLET, qty: 1, name: 'اسم', phone: '01012345678', gov: 'ج', address: 'عنوان طويل 12' });
+api.orderFlow('لأ', 'ar');
+const rc = api.orderFlow('الغاء', 'ar');
+t('الإلغاء شغال', api.ORDER.active === false, rc.text);
+
+console.log('== ١٣) التكرار ما بيرجّعش الطلب للأول ==');
+api.orderReset();
+api.startAt('confirm', { product: api.P_WALLET, qty: 1, name: 'اسم', phone: '01012345678', gov: 'ج', address: 'عنوان طويل 12' });
+for (let i = 0; i < 3; i++) api.deLoop('تمم', { text: 'قولّي أيوه أو لأ', chips: [] }, 'ar');
+t('لسه على التأكيد والبيانات موجودة', api.ORDER.active === true && api.ORDER.step === 'confirm' && api.ORDER.data.phone === '01012345678');
+
+console.log('\n' + (fail ? ('FAILED ' + fail + ' of ' + (pass + fail)) : ('ALL PASS ' + pass + ' checks')));
+if (fail) { console.log('\nاللي فشل:'); failures.forEach((f) => console.log('  - ' + f)); }
+process.exit(fail ? 1 : 0);
