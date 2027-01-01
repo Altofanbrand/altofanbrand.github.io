@@ -376,7 +376,7 @@
     payment: words(["دفع", "الدفع", "ادفع", "فيزا", "كاش", "فودافون", "انستاباي", "instapay", "اقساط", "تقسيط", "الاستلام", "استلام", "cod", "payment", "محفظة الكترونية"]),
     warranty: words(["ضمان", "الضمان", "استبدال", "الاستبدال", "ارجاع", "الارجاع", "مرتجع", "تبديل", "عيب", "عاجبني", "ضمانة"]),
     order: words(["اطلب", "طلب", "اوردر", "اشتري", "شراء", "فورم", "الفورم", "order", "احجز", "ابعت", "اشترى"]),
-    bulk: words(["خصم", "الخصم", "تخفيض", "جملة", "عرض", "عروض", "اكتر", "اتنين", "تلاتة", "discount"]),
+    bulk: words(["خصم", "الخصم", "تخفيض", "تخفضلي", "تخفض", "خفض", "نزل", "نزلي", "جملة", "عرض", "عروض", "باقة", "مجاني", "مجانا", "اتنين", "تلاتة", "discount"]),
     contact: words(["واتساب", "whatsapp", "رقم", "تليفون", "موبايل", "تواصل", "اتواصل", "كلمكم", "اكلمكم", "كلمنا", "اتصل", "تليفونكم"]),
     place: words(["المحل", "فين", "عنوان", "عنوانكم", "فرع", "فروع", "معرض", "مكان", "مكانكم", "مقر"]),
     about: words(["البراند", "براند", "عنكم", "الطوفان", "ماركة", "حكاية", "مين"]),
@@ -575,6 +575,26 @@
       };
     }
 
+    /* --- الجيوب: الأرقام من صفحة المنتج نفسها --- */
+    if (has(text, K.pockets)) {
+      var pg = pageProduct === "card" ? P_CARD : (pageProduct === "wallet" ? P_WALLET : (products.length === 1 ? products[0] : null));
+      var line = "";
+      if (pg === P_CARD) {
+        line = pick(L,
+          "حاملة الكروت فيها 6 جيوب للكروت (3 على كل ناحية) وجيب أوسط للفلوس والأوراق.",
+          "The card holder has 6 card pockets (3 on each side) plus a middle pocket for cash and papers.");
+      } else if (pg === P_WALLET) {
+        line = pick(L,
+          "المحفظة فيها 5 جيوب: 4 للكروت وفتحة شفافة للـ ID، وكمان جيب للأوراق النقدية.",
+          "The wallet has 5 pockets: 4 for cards, a clear ID window, and a pocket for notes.");
+      } else {
+        line = pick(L,
+          "المحفظة فيها 5 جيوب: 4 للكروت وفتحة شفافة للـ ID وجيب للأوراق النقدية. وحاملة الكروت فيها 6 جيوب للكروت (3 على كل ناحية) وجيب أوسط للفلوس.",
+          "The wallet has 5 pockets: 4 for cards, a clear ID window and a pocket for notes. The card holder has 6 card pockets (3 per side) plus a middle pocket for cash.");
+      }
+      return { text: line, chips: chipsFor(pageProduct, L), local: true };
+    }
+
     /* --- إجابة على سؤال الذوق: ترشيح واحد بسبب، على طول --- */
     var taste = tasteAnswer(text);
     if (taste) {
@@ -733,14 +753,14 @@
     /* --- خصم / كمية --- */
     if (has(text, K.bulk)) {
       var bt = pick(L,
-        "خصومات الكمية مش مكتوبة على الموقع، فمش هأكدلك خصم من عندي. ",
-        "Volume discounts aren't on the site, so I won't promise you one. ");
+        "خصومات الكمية والشروط التجارية مش من حقي أقررها، فبسأل صاحب البراند ويقولك. ",
+        "Volume discounts and commercial terms aren't mine to decide, so I'll ask the brand owner for you. ");
       if (qty > 1 && products.length === 1) {
         bt += pick(L,
           "لو طلبت " + qty + " من " + pShort(products[0], L) + ": " + qty + " × " + moneyIn(L, products[0].price) + " = " + moneyIn(L, qty * products[0].price) + "، + " + shipCost(L) + " توصيل = " + moneyIn(L, qty * products[0].price + SHOP.shipping) + ".",
           "For " + qty + " × " + pShort(products[0], L).toLowerCase() + ": " + qty + " × " + moneyIn(L, products[0].price) + " = " + moneyIn(L, qty * products[0].price) + ", + " + shipCost(L) + " delivery = " + moneyIn(L, qty * products[0].price + SHOP.shipping) + ".");
       }
-      return { text: bt, ask: true, chips: [] };
+      return { text: bt, ask: true, owner: true, chips: [] };
     }
 
     /* --- الطلب: بنبدأ الطلب في الشات --- */
@@ -947,8 +967,19 @@
   var TASTE_WALLET = ["كلاسيك", "كلاسيكي", "انيق", "انيقه", "فلوس", "كروت وفلوس", "كروت و فلوس",
     "شنطه", "فورمال", "رسمي", "classic", "elegant"];
 
+  /* سؤال واقعي صريح (جيوب، مقاس، سعر، خامة، ضمان، شحن، لون): بيقطع أي مسار كلامي */
+  var QWORDS = ["كام", "بكام", "ايه", "فين", "ليه", "ازاي", "هل", "مقاس", "سعر", "عدد", "قد ايه", "؟", "?"];
+  function factQ(text) {
+    var t = norm(text);
+    var asks = has(t, words(QWORDS));
+    var fact = has(t, K.pockets) || has(t, K.size) || has(t, K.price) || has(t, K.material) ||
+      has(t, K.warranty) || has(t, K.shipping) || has(t, K.color);
+    return !!(asks && fact);
+  }
+
   function tasteAnswer(text) {
     var t = norm(text);
+    if (factQ(text)) return null;
     if (t.split(" ").length > 6) return null;
     var card = has(t, words(TASTE_CARD));
     var wallet = has(t, words(TASTE_WALLET));
@@ -1620,7 +1651,8 @@
 
     var result;
     try {
-      result = ORDER.active ? orderFlow(text, currentLang) : answer(text, currentPageProduct, currentLang);
+      var inOrder = ORDER.active && !factQ(text);
+      result = inOrder ? orderFlow(text, currentLang) : answer(text, currentPageProduct, currentLang);
     } catch (e) {
       result = {
         text: T[currentLang].err,
@@ -1708,6 +1740,9 @@
 
       /* 1) مسار الطلب منظّم ومحلي */
       if (ORDER.active) { renderLocal(); return; }
+
+      /* شروط تجارية (خصم، عرض، شحن مجاني، تفاوض): صاحب البراند بس اللي يقررها */
+      if (result && result.owner) { handToOwner(); return; }
 
       /* 2) مجاملة/تحية/تأكيد: رد فوري من غير موديل */
       if (result && result.local) { renderLocal(); return; }

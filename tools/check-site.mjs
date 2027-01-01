@@ -578,6 +578,12 @@ async function checkFunctional(cdp, sessionId) {
     assert(g, "the recommendation names one product only",
       (/المحفظة/.test(taste) && !/حاملة الكروت أنسبلك/.test(taste)) || /حاملة الكروت/.test(taste), taste.slice(0, 130));
 
+    const pockets = await sayIt("فيها كام جيب");
+    assert(g, "a factual question beats the advice flow",
+      /جيب/.test(pockets) && !/أنسبلك/.test(pockets), pockets.slice(0, 120));
+    assert(g, "the pocket count is the real one",
+      /[0-9]|ست|خمس/.test(pockets), pockets.slice(0, 120));
+
     if (page.name === "home") {
       const first = await sayIt("عايز أطلب");
       assert(g, "home: starting an order offers the two products",
@@ -622,6 +628,15 @@ async function checkFunctional(cdp, sessionId) {
         /صاحب البراند/.test(meta) && !/أناقة في جيبك/.test(meta), meta.slice(0, 110));
       assert(g, "the handoff explanation is not a brand blurb",
         !/موديلين|شوف المحفظة الكلاسيك/.test(meta), meta.slice(0, 110));
+    }
+
+    // a factual question mid-order must be answered, not swallowed by the order step
+    if (page.name === "wallet") {
+      await sayIt("عايز أطلب");
+      const midOrder = await sayIt("فيها كام جيب");
+      assert(g, "a factual question mid-order is answered",
+        /جيب/.test(midOrder) && !/كام واحدة|اسمك إيه/.test(midOrder), midOrder.slice(0, 120));
+      await sayIt("إلغاء");
     }
 
     // a visitor who hits the rate limit must get a line about themselves, never a

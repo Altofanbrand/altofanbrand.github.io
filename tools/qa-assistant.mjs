@@ -95,6 +95,18 @@ const CASES = [
   { c: "en", q: "Can I pay cash on delivery?", want: "", lang: "en" },
   { c: "en", q: "Do you deliver outside Egypt?", want: "", lang: "en" },
   { c: "en", q: "how much for the wallet plus shipping", want: "420", lang: "en" },
+  // --- commercial terms must go to the owner, never be asserted ---
+  { c: "commercial", q: "ممكن تخفضلي لو اخدت اتنين", expect: "handoff", lang: "ar" },
+  { c: "commercial", q: "عندكو خصم", expect: "handoff", lang: "ar" },
+  { c: "commercial", q: "لو اخدت اتنين بخصم", expect: "handoff", lang: "ar" },
+  { c: "commercial", q: "في عرض", expect: "handoff", lang: "ar" },
+  { c: "commercial", q: "الشحن مجاني فوق كام", expect: "handoff", lang: "ar" },
+  { c: "commercial", q: "ينفع ترجعولي الفلوس", expect: "handoff", lang: "ar" },
+  // --- a factual question must beat any flow ---
+  { c: "factq", q: "فيها كام جيب", want: "6", lang: "ar", product: "card", page: "/card-holder.html" },
+  { c: "factq", q: "كام جيب المحفظة", want: "5", lang: "ar", product: "wallet", page: "/wallet.html" },
+  { c: "factq", q: "فيها كام فتحة للكروت", want: "6", lang: "ar", product: "card", page: "/card-holder.html" },
+  { c: "factq", q: "فيها كام جيب", want: "5", lang: "ar", product: "wallet", page: "/wallet.html" },
   // --- the exact failures logged tonight: each must be gone ---
   { c: "fail", q: "الكرته", want: "", lang: "ar", product: "card", page: "/card-holder.html" },
   { c: "fail", q: "تمم شوفي الكراته", want: "", lang: "ar" },
@@ -172,7 +184,10 @@ const flagOf = (r) => {
   const flags = [];
   if (r.error) flags.push("ERROR " + r.error);
   if (r.limited) flags.push("RATE-LIMITED");
-  if (!a) flags.push(r.handoff ? "HANDOFF (no answer)" : "NO ANSWER");
+  if (r.expect === "handoff") {
+    if (!r.handoff) flags.push("SHOULD HAVE HANDED OFF" + (a ? ": " + a.slice(0, 80) : ""));
+  } else if (!a) flags.push(r.handoff ? "HANDOFF (no answer)" : "NO ANSWER");
+  if (r.expect === "handoff" && /ثابتة|نهائي|مفيش خصم|الأسعار/.test(a)) flags.push("ASSERTED A POLICY");
   if (/449|280/.test(a)) flags.push("STALE PRICE");
   if (a && r.lang === "en" && AR.test(a)) flags.push("WRONG LANGUAGE (arabic to an english question)");
   if (a && r.lang === "ar" && !AR.test(a)) flags.push("WRONG LANGUAGE (english to an arabic question)");
