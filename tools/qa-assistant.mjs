@@ -107,6 +107,10 @@ const CASES = [
   { c: "commercial", q: "ممكن تخفضلي لو اخدت اتنين", expect: "handoff", lang: "ar" },
   { c: "commercial", q: "خفضلي انت بقى", expect: "handoff", lang: "ar" },
   { c: "commercial", q: "ينفع ترجعولي الفلوس", expect: "handoff", lang: "ar" },
+  // --- warranty: six months is a fact, coverage and claims are his ---
+  { c: "factq", q: "فيه ضمان؟", want: "6", lang: "ar", product: "wallet", page: "/wallet.html" },
+  { c: "factq", q: "الضمان كام", want: "6", lang: "ar", product: "card", page: "/card-holder.html" },
+  { c: "commercial", q: "لو حصل عيب بعد شهرين أعمل إيه", expect: "handoff", want: "6", lang: "ar", product: "wallet", page: "/wallet.html" },
   // --- a factual question must beat any flow ---
   { c: "factq", q: "فيها كام جيب", want: "6", lang: "ar", product: "card", page: "/card-holder.html" },
   { c: "factq", q: "كام جيب المحفظة", want: "5", lang: "ar", product: "wallet", page: "/wallet.html" },

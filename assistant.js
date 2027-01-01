@@ -659,10 +659,22 @@
 
     /* --- الضمان والاستبدال --- */
     if (has(text, K.warranty)) {
+      var wLine = pick(L,
+        "في ضمان " + SHOP.warrantyMonths + " شهور على المحفظة وحاملة الكروت، والاستبدال خلال " + SHOP.exchangeDays + " أيام من الاستلام. ",
+        "There's a " + SHOP.warrantyMonths + "-month warranty on both products, and exchange within " + SHOP.exchangeDays + " days of receiving it. ");
+      var wAskCover = has(text, words(["بيغطي", "بتغطي", "يغطي", "تغطي", "بيشمل", "المطالبة", "مطالبة", "اعمل ايه", "أعمل إيه", "هعمل ايه", "كيف", "ازاي", "إزاي", "claim", "covers", "covered"]));
+      if (wAskCover) {
+        return {
+          text: wLine + pick(L,
+            "تفاصيل اللي بيغطيه الضمان وإجراءات المطالبة صاحب البراند هو اللي بيحددها، فهبعتله سؤالك وأرد عليك أول ما يقول.",
+            "What the warranty covers and how a claim works is the brand owner's call, so I'll ask him and get back to you."),
+          ask: true, owner: true, chips: []
+        };
+      }
       return {
-        text: pick(L,
-          "في ضمان " + SHOP.warrantyMonths + " شهور، والاستبدال خلال " + SHOP.exchangeDays + " أيام من الاستلام. لو حصلت أي مشكلة، كلمنا على الرقم اللي في آخر الصفحة وأحنا نظبطها.",
-          "There's a " + SHOP.warrantyMonths + "-month warranty, and exchange within " + SHOP.exchangeDays + " days of receiving it. If anything's wrong, call the number at the bottom of the page and we'll sort it out."),
+        text: wLine + pick(L,
+          "لو حصلت أي مشكلة كلمنا على الرقم اللي في آخر الصفحة.",
+          "If anything's wrong, call the number at the bottom of the page."),
         chips: pick(L, ["إزاي أطلب؟", "الشحن بكام؟"], ["How do I order?", "Shipping cost?"])
       };
     }
