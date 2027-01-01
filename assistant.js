@@ -919,7 +919,7 @@
     notify: "https://altofan-assistant.altofanbrand.workers.dev/order"
   };
 
-  var ORDER = { active: false, step: "", data: null };
+  var ORDER = { active: false, step: "", data: null, fixing: false };
 
   var ORDER_TXT = {
     ar: {
@@ -935,7 +935,9 @@
       askConfirm: "أبعتهالك؟",
       yes: "أيوه، ابعت الطلب",
       no: "لأ، بلاش",
-      needYesNo: "قولّي «أيوه» أبعته، أو «لأ» نلغيه.",
+      needYesNo: "قولّي «أيوه» أبعته، أو «لأ» نعدّل حاجة قبل ما يتبعت.",
+      fixAsk: "تمام، تحب تعدّل إيه؟ الاسم، ولا الرقم، ولا المحافظة، ولا العنوان، ولا الكمية؟",
+      fixNo: "قولّي تعديل إيه: الاسم، الرقم، المحافظة، العنوان، أو الكمية.",
       cancelled: "ماشي، مفيش حاجة اتبعتت. أنا موجود لو غيرت رأيك.",
       sending: "ببعته…",
       ok: function (id) { return "تم، طلبك اتسجل. رقم الطلب #" + id + ". هنكلمك على " + ORDER.data.phone + " نأكد التوصيل."; },
@@ -965,7 +967,9 @@
       askConfirm: "Shall I send it?",
       yes: "Yes, send it",
       no: "No, never mind",
-      needYesNo: "Say “yes” and I'll send it, or “no” to cancel.",
+      needYesNo: "Say “yes” and I'll send it, or “no” to change something first.",
+      fixAsk: "Sure, what would you like to change: name, phone, governorate, address or quantity?",
+      fixNo: "Tell me what to change: name, phone, governorate, address or quantity.",
       cancelled: "No problem, nothing was sent. I'm here if you change your mind.",
       sending: "Sending it…",
       ok: function (id) { return "Done, your order is placed. Order number #" + id + ". We'll call you on " + ORDER.data.phone + " to confirm delivery."; },
@@ -986,7 +990,7 @@
 
   function ot(lang, key) { return ORDER_TXT[lang === "en" ? "en" : "ar"][key]; }
 
-  function orderReset() { ORDER.active = false; ORDER.step = ""; ORDER.data = null; }
+  function orderReset() { ORDER.active = false; ORDER.step = ""; ORDER.data = null; ORDER.fixing = false; }
 
   /* كل الطرق اللي الزبون بيسمي بيها المنتجين — الكرته والكارت وحاملة الكروت كلهم واحد */
   var CARD_ALIASES = ["كارت", "كارد", "كرت", "كرته", "كارته", "الكارت", "الكارد", "الكرت", "الكرته", "الكارته",
@@ -1066,7 +1070,10 @@
   }
 
   function orderPhone(raw) {
-    var s = String(raw || "").replace(/[^\d+]/g, "");
+    /* أرقام عربي/فارسي وبينها مسافات أو شرطات: بنحوّلها ASCII الأول */
+    var s = String(raw || "")
+      .replace(/[٠-٩۰-۹]/g, function (d) { return AR_DIGITS[d] || d; })
+      .replace(/[^\d+]/g, "");
     if (s.indexOf("+20") === 0) s = "0" + s.slice(3);
     else if (s.indexOf("0020") === 0) s = "0" + s.slice(4);
     else if (s.length === 12 && s.indexOf("20") === 0) s = "0" + s.slice(2);
@@ -1075,12 +1082,27 @@
 
   function orderYes(text) {
     var t = norm(text);
-    return has(t, words(["ايوه", "ايوة", "نعم", "تمام", "اكد", "ماشي", "يلا", "yes", "yep", "ok", "okay", "confirm", "sure", "place"]));
+    if (has(t, words(["ايوه", "ايوة", "نعم", "تمام", "تمم", "اكد", "اكد الطلب", "اكده", "خلاص", "ماشي", "يلا",
+      "اه", "اها", "اكيد", "اوك", "اوكي", "ابعت", "ابعتها", "ابعتيه", "yes", "yep", "yeah", "ok", "okay",
+      "confirm", "sure", "place", "done", "submit"]))) return true;
+    /* أخطاء كتابة شائعة: تمم / تمااام / تممم، وأكد / أككد */
+    if (/(^| )ت+م+ا*م*( |$)/.test(t)) return true;
+    if (/(^| )ا+ك+د+( |$)/.test(t)) return true;
+    return false;
   }
 
   function orderNo(text) {
     var t = norm(text);
-    return has(t, words(["لا", "لأ", "لاء", "الغاء", "بلاش", "no", "cancel", "stop", "form", "فورم"]));
+    if (has(t, words(["لا", "لأ", "لاء", "الغاء", "بلاش", "no", "cancel", "stop", "form", "فورم"]))) return true;
+    if (/(^| )مش( |$)/.test(t) && !/(^| )مش( |$).*(فاهم|مشكله)/.test(t)) return true;
+    return false;
+  }
+
+  /* حقول الطلب اللي الزبون يقدر يعدّلها */
+  function orderFixChips(lang) {
+    return pick(lang,
+      ["الاسم", "الرقم", "المحافظة", "العنوان", "الكمية"],
+      ["Name", "Phone", "Governorate", "Address", "Quantity"]);
   }
 
   function orderProductChips(lang) {
@@ -1126,6 +1148,7 @@
     if (!product) product = pageProduct();
     var lang = currentLang;
     ORDER.active = true;
+    ORDER.fixing = false;
     ORDER.step = product ? "qty" : "product";
     ORDER.data = { product: product || null, qty: 0, name: "", phone: "", gov: "", address: "" };
     if (product) botSay(ot(lang, "qty"), ["1", "2", "3"]);
@@ -1136,6 +1159,7 @@
     /* على صفحة منتج، المنتج معروف خلاص — مش بنسأل «تحب أنهي واحد» */
     var pp = pageProduct();
     ORDER.active = true;
+    ORDER.fixing = false;
     ORDER.step = pp ? "qty" : "product";
     ORDER.data = { product: pp || null, qty: 0, name: "", phone: "", gov: "", address: "" };
     if (pp) return { text: ot(lang, "qty"), chips: ["1", "2", "3"], local: true };
@@ -1146,7 +1170,23 @@
   function orderFlow(text, lang) {
     var t = norm(text);
 
-    if (orderNo(t) && ORDER.step !== "confirm") {
+    /* بنروح للخطوة اللي بعد الحقل؛ ولو الزبون بيعدّل حقل، بنرجع لملخص الطلب على طول */
+    function next(field) {
+      if (ORDER.fixing) {
+        ORDER.fixing = false;
+        ORDER.step = "confirm";
+        return { text: orderSummary(lang), chips: [ot(lang, "yes"), ot(lang, "no")] };
+      }
+      ORDER.step = field;
+      return { text: ot(lang, field), chips: field === "qty" ? ["1", "2", "3"] : [] };
+    }
+    function confirmNow() {
+      ORDER.step = "confirm";
+      return { text: orderSummary(lang), chips: [ot(lang, "yes"), ot(lang, "no")] };
+    }
+
+    /* إلغاء الطلب بالكامل — إلا في خطوة التأكيد، لأن «لأ» هناك معناها تعديل */
+    if (orderNo(t) && ORDER.step !== "confirm" && ORDER.step !== "fix") {
       orderReset();
       return { text: ot(lang, "cancelled"), actions: orderActions(PRODUCTS, lang), chips: chipsFor(currentPageProduct, lang) };
     }
@@ -1156,40 +1196,35 @@
       if (!p) p = pageProduct();
       if (!p) return { text: ot(lang, "pick"), chips: orderProductChips(lang) };
       ORDER.data.product = p;
-      ORDER.step = "qty";
-      return { text: ot(lang, "qty"), chips: ["1", "2", "3"] };
+      return next("qty");
     }
 
     if (ORDER.step === "qty") {
       var q = orderQty(text);
       if (!q) return { text: ot(lang, "qty"), chips: ["1", "2", "3"] };
       ORDER.data.qty = q;
-      ORDER.step = "name";
-      return { text: ot(lang, "name"), chips: [] };
+      return next("name");
     }
 
     if (ORDER.step === "name") {
       var nm = String(text || "").trim().replace(/\s+/g, " ");
       if (nm.length < 2) return { text: ot(lang, "name"), chips: [] };
       ORDER.data.name = nm;
-      ORDER.step = "phone";
-      return { text: ot(lang, "phone"), chips: [] };
+      return next("phone");
     }
 
     if (ORDER.step === "phone") {
       var ph = orderPhone(text);
       if (!/^01[0125][0-9]{8}$/.test(ph)) return { text: ot(lang, "phoneBad"), chips: [] };
       ORDER.data.phone = ph;
-      ORDER.step = "gov";
-      return { text: ot(lang, "gov"), chips: [] };
+      return next("gov");
     }
 
     if (ORDER.step === "gov") {
       var gv = String(text || "").trim().replace(/\s+/g, " ");
       if (gv.length < 2) return { text: ot(lang, "gov"), chips: [] };
       ORDER.data.gov = gv;
-      ORDER.step = "address";
-      return { text: ot(lang, "address"), chips: [] };
+      return next("address");
     }
 
     if (ORDER.step === "address") {
@@ -1197,18 +1232,28 @@
       if (ad.length < 6) return { text: ot(lang, "address"), chips: [] };
       ORDER.data.address = ad;
       ORDER.step = "confirm";
-      return { text: orderSummary(lang), chips: [ot(lang, "yes"), ot(lang, "no")] };
+      return confirmNow();
     }
 
+    /* تأكيد الطلب: أي «أيوه/تمم/تمام/خلاص/اكد» بيبعت الطلب فعلًا، ومش بيرجع للأول أبدًا */
     if (ORDER.step === "confirm") {
-      if (orderYes(text)) {
-        return { text: ot(lang, "sending"), submit: true, chips: [] };
-      }
+      /* النفي الأول: «مش تمام» فيها كلمة تمام، ومينفعش تتبعت طلب غلط */
       if (orderNo(text)) {
-        orderReset();
-        return { text: ot(lang, "cancelled"), actions: orderActions(PRODUCTS, lang), chips: chipsFor(currentPageProduct, lang) };
+        ORDER.step = "fix";
+        return { text: ot(lang, "fixAsk"), chips: orderFixChips(lang) };
       }
+      if (orderYes(text)) return { text: ot(lang, "sending"), submit: true, chips: [] };
       return { text: ot(lang, "needYesNo"), chips: [ot(lang, "yes"), ot(lang, "no")] };
+    }
+
+    /* تعديل حقل قبل الإرسال */
+    if (ORDER.step === "fix") {
+      if (has(t, words(["اسم", "الاسم", "name"]))) { ORDER.fixing = true; ORDER.step = "name"; return { text: ot(lang, "name"), chips: [] }; }
+      if (has(t, words(["رقم", "الرقم", "موبايل", "تليفون", "phone", "number"]))) { ORDER.fixing = true; ORDER.step = "phone"; return { text: ot(lang, "phone"), chips: [] }; }
+      if (has(t, words(["محافظه", "المحافظه", "منطقه", "gov", "governorate"]))) { ORDER.fixing = true; ORDER.step = "gov"; return { text: ot(lang, "gov"), chips: [] }; }
+      if (has(t, words(["عنوان", "العنوان", "address"]))) { ORDER.fixing = true; ORDER.step = "address"; return { text: ot(lang, "address"), chips: [] }; }
+      if (has(t, words(["كميه", "الكميه", "عدد", "qty", "quantity"]))) { ORDER.fixing = true; ORDER.step = "qty"; return { text: ot(lang, "qty"), chips: ["1", "2", "3"] }; }
+      return { text: ot(lang, "fixNo"), chips: orderFixChips(lang) };
     }
 
     orderReset();
@@ -1640,14 +1685,14 @@
 
     if (sameQuestion || aboutToRepeat) {
       if (ORDER.active) {
-        /* في نص الطلب: منكررش نفس السؤال، بنعيد الاختيارات بالاسم */
-        orderReset();
-        out = {
-          text: pick(lang,
-            "خلينا نبدأ الطلب من الأول عشان منلفّش في نفس المكان. تحب تطلب أنهي واحدة؟",
-            "Let's restart the order so we don't go in circles. Which one would you like?"),
-          chips: orderProductChips(lang)
-        };
+        /* في نص الطلب: ممنوع نرجّع الطلب للأول — بنعيد نفس الخطوة اللي أحنا فيها */
+        if (ORDER.step === "confirm") {
+          out = { text: orderSummary(lang), chips: [ot(lang, "yes"), ot(lang, "no")] };
+        } else if (ORDER.step === "fix") {
+          out = { text: ot(lang, "fixAsk"), chips: orderFixChips(lang) };
+        } else {
+          out = { text: ot(lang, ORDER.step || "start"), chips: ORDER.step === "qty" ? ["1", "2", "3"] : [] };
+        }
       } else if (sameQuestion && turn.n >= 2) {
         out = {
           text: "",
