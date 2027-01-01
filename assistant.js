@@ -901,8 +901,8 @@
     /* --- مفيش إجابة في بيانات الموقع: نسأل صاحب البراند --- */
     return {
       text: pick(L,
-        "السؤال ده مش عندي للأسف.",
-        "I don't have that one, sorry."),
+        "السؤال ده محتاج صاحب البراند يرد عليه بنفسه، فهبعتهوله دلوقتي وأرد عليك أول ما يقول. ولو تحب أنا معاك في الأسعار والمقاسات والشحن والضمان.",
+        "That one needs the brand owner himself, so I'll pass it to him and come back to you as soon as he answers. Meanwhile I'm right here for prices, sizes, shipping and the warranty."),
       ask: true,
       chips: []
     };
