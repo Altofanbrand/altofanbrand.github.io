@@ -751,16 +751,34 @@
     }
 
     /* --- خصم / كمية --- */
-    if (has(text, K.bulk)) {
-      var bt = pick(L,
-        "خصومات الكمية والشروط التجارية مش من حقي أقررها، فبسأل صاحب البراند ويقولك. ",
-        "Volume discounts and commercial terms aren't mine to decide, so I'll ask the brand owner for you. ");
-      if (qty > 1 && products.length === 1) {
-        bt += pick(L,
-          "لو طلبت " + qty + " من " + pShort(products[0], L) + ": " + qty + " × " + moneyIn(L, products[0].price) + " = " + moneyIn(L, qty * products[0].price) + "، + " + shipCost(L) + " توصيل = " + moneyIn(L, qty * products[0].price + SHOP.shipping) + ".",
-          "For " + qty + " × " + pShort(products[0], L).toLowerCase() + ": " + qty + " × " + moneyIn(L, products[0].price) + " = " + moneyIn(L, qty * products[0].price) + ", + " + shipCost(L) + " delivery = " + moneyIn(L, qty * products[0].price + SHOP.shipping) + ".");
+    var askSpecialPrice = has(text, words(["خفضلي", "تخفضلي", "خفضهالي", "نزلي", "نزل السعر", "نزلهالي", "اعملي سعر", "اعمل لي سعر", "سعر خاص", "سعر أحسن", "سعر احسن", "أرخص", "ارخص", "حاسبني", "على ذوقك", "خاصملي"]));
+    if (askSpecialPrice) {
+      return {
+        text: pick(L,
+          "السعر الخاص مش من حقي أنا، فهبعت سؤالك لصاحب البراند وأرد عليك أول ما يقول. ",
+          "A special price isn't mine to give, so I'll ask the brand owner and get back to you as soon as he answers. "),
+        ask: true, owner: true, chips: []
+      };
+    }
+    var askDiscount = has(text, words(["خصم", "الخصم", "خصومات", "تخفيض", "تخفيضات", "عرض", "عروض", "باقة", "مجاني", "مجانا", "اوفر", "discount", "offer", "offers", "wholesale", "bulk"]));
+    if (askDiscount) {
+      var nt = pick(L,
+        "مفيش عروض أو خصومات حاليًا، والأسعار زي ما هي على الموقع، والشحن 40 جنيه لكل الطلب. ",
+        "There are no current offers or discounts. Prices are as shown on the site, and shipping is 40 EGP per order. ");
+      if (products.length === 1) {
+        nt += pick(L,
+          pShort(products[0], L) + " بـ " + moneyIn(L, products[0].price) + ". ",
+          pShort(products[0], L) + " is " + moneyIn(L, products[0].price) + ". ");
       }
-      return { text: bt, ask: true, owner: true, chips: [] };
+      if (qty > 1 && products.length === 1) {
+        nt += pick(L,
+          "لو طلبت " + qty + ": " + qty + " × " + moneyIn(L, products[0].price) + " = " + moneyIn(L, qty * products[0].price) + "، + " + shipCost(L) + " توصيل = " + moneyIn(L, qty * products[0].price + SHOP.shipping) + ".",
+          "For " + qty + ": " + qty + " × " + moneyIn(L, products[0].price) + " = " + moneyIn(L, qty * products[0].price) + ", + " + shipCost(L) + " delivery = " + moneyIn(L, qty * products[0].price + SHOP.shipping) + ".");
+      }
+      return {
+        text: nt,
+        chips: pick(L, ["السعر كام؟", "الشحن بكام؟"], ["How much?", "How much is shipping?"])
+      };
     }
 
     /* --- الطلب: بنبدأ الطلب في الشات --- */

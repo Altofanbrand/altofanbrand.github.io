@@ -96,11 +96,16 @@ const CASES = [
   { c: "en", q: "Do you deliver outside Egypt?", want: "", lang: "en" },
   { c: "en", q: "how much for the wallet plus shipping", want: "420", lang: "en" },
   // --- commercial terms must go to the owner, never be asserted ---
+  // asking whether an offer exists is a question with a factual answer: there are none
+  { c: "commercial", q: "عندكو خصم", expect: "nooffer", lang: "ar" },
+  { c: "commercial", q: "في عرض", expect: "nooffer", lang: "ar" },
+  { c: "commercial", q: "الكراته عليها خصم", expect: "nooffer", lang: "ar", product: "card", page: "/card-holder.html" },
+  { c: "commercial", q: "خصم على اتنين", expect: "nooffer", lang: "ar" },
+  { c: "commercial", q: "لو اخدت اتنين بخصم", expect: "nooffer", lang: "ar" },
+  { c: "commercial", q: "الشحن مجاني فوق كام", expect: "nooffer", lang: "ar" },
+  // asking him to grant a price is his call and must reach him
   { c: "commercial", q: "ممكن تخفضلي لو اخدت اتنين", expect: "handoff", lang: "ar" },
-  { c: "commercial", q: "عندكو خصم", expect: "handoff", lang: "ar" },
-  { c: "commercial", q: "لو اخدت اتنين بخصم", expect: "handoff", lang: "ar" },
-  { c: "commercial", q: "في عرض", expect: "handoff", lang: "ar" },
-  { c: "commercial", q: "الشحن مجاني فوق كام", expect: "handoff", lang: "ar" },
+  { c: "commercial", q: "خفضلي انت بقى", expect: "handoff", lang: "ar" },
   { c: "commercial", q: "ينفع ترجعولي الفلوس", expect: "handoff", lang: "ar" },
   // --- a factual question must beat any flow ---
   { c: "factq", q: "فيها كام جيب", want: "6", lang: "ar", product: "card", page: "/card-holder.html" },
@@ -186,8 +191,12 @@ const flagOf = (r) => {
   if (r.limited) flags.push("RATE-LIMITED");
   if (r.expect === "handoff") {
     if (!r.handoff) flags.push("SHOULD HAVE HANDED OFF" + (a ? ": " + a.slice(0, 80) : ""));
+  } else if (r.expect === "nooffer") {
+    if (r.handoff) flags.push("OVER-HANDED OFF a question with a factual answer");
+    if (!/مفيش|لا يوجد/.test(a)) flags.push("NO OFFER FACT MISSING");
+    if (!/خصم|عرض|عروض|شحن/.test(a)) flags.push("DID NOT ANSWER THE OFFER QUESTION");
   } else if (!a) flags.push(r.handoff ? "HANDOFF (no answer)" : "NO ANSWER");
-  if (r.expect === "handoff" && /ثابتة|نهائي|مفيش خصم|الأسعار/.test(a)) flags.push("ASSERTED A POLICY");
+  if (/ثابتة|نهائي/.test(a)) flags.push("ASSERTED A POLICY");
   if (/449|280/.test(a)) flags.push("STALE PRICE");
   if (a && r.lang === "en" && AR.test(a)) flags.push("WRONG LANGUAGE (arabic to an english question)");
   if (a && r.lang === "ar" && !AR.test(a)) flags.push("WRONG LANGUAGE (english to an arabic question)");
