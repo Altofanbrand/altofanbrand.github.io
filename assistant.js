@@ -149,7 +149,11 @@
     }).then(function (d) {
       var a = d && (typeof d.answer === "string" ? d.answer : "");
       a = a ? a.trim() : "";
-      if (a) return { answer: a };
+      if (a) {
+        /* رد إنساني ومعاه تحويل لصاحب البراند: لازم نتتبع السؤال عشان رده يوصل للزبون */
+        if (d && d.handoff && d.id) pendingAdd(d.id, question);
+        return { answer: a };
+      }
       if (d && d.limited) return { limited: true };
       if (d && d.handoff && d.id) {
         pendingAdd(d.id, question);
