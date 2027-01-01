@@ -1971,7 +1971,8 @@
         if (res.submit) {
           submitOrder(currentLang).then(function (r) {
             var msg;
-            if (r.ok && r.notifyOk) msg = r.id ? ot(currentLang, "ok")(r.id) : ot(currentLang, "okNoId");
+            if (r.text) msg = r.text;                                  /* حقل ناقص: بنسأل عنه بدل رسالة خطأ */
+            else if (r.ok && r.notifyOk) msg = r.id ? ot(currentLang, "ok")(r.id) : ot(currentLang, "okNoId");
             else if (r.ok) msg = ot(currentLang, "notifyFail")(r.id);
             else msg = ot(currentLang, r.ambiguous ? "ambiguous" : "failed");
             orderReset();
