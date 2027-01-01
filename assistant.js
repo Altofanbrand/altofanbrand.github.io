@@ -932,6 +932,7 @@
       gov: "المحافظة / المنطقة؟",
       address: "العنوان بالتفصيل: الشارع ورقم العمارة.",
       addressAgain: "تمام، سجلت المحافظة. ناقص العنوان بالتفصيل: الشارع ورقم العمارة عشان الطلب يوصلك.",
+      govFirst: "العنوان مش هيكفي لوحده، محتاج المحافظة الأول: حضرتك من أنهي محافظة؟",
       summary: "خليني أتأكد معاك:",
       askConfirm: "أبعتهالك؟",
       yes: "أيوه، ابعت الطلب",
@@ -967,6 +968,7 @@
       gov: "Which governorate / area?",
       address: "The full address: street and building number.",
       addressAgain: "Got the governorate. Now the full address: street and building number, so it reaches you.",
+      govFirst: "I need the governorate first: which governorate are you in?",
       summary: "Let me check it with you:",
       askConfirm: "Shall I send it?",
       yes: "Yes, send it",
@@ -1107,17 +1109,95 @@
   }
 
   /* حقول الطلب اللي الزبون يقدر يعدّلها */
-  /* محافظات مصر — بنستخدمها عشان نعرف إن الزبون أدّى محافظة مش عنوان */
-  var GOVS = words(["القاهرة", "الجيزة", "الإسكندرية", "الاسكندرية", "الدقهلية", "الشرقية", "الشرقيه", "القليوبية",
-    "المنوفية", "الغربية", "كفر الشيخ", "البحيرة", "دمياط", "بورسعيد", "الإسماعيلية", "السويس", "شمال سيناء",
-    "جنوب سيناء", "الفيوم", "بني سويف", "المنيا", "أسيوط", "اسيوط", "سوهاج", "قنا", "الأقصر", "أسوان", "اسوان",
-    "البحر الأحمر", "الوادي الجديد", "مطروح", "حلوان", "6 أكتوبر", "الشيخ زايد", "مدينة نصر", "المعادي"]);
+  /* محافظات مصر — بنستخدمها عشان نعرف إن الزبون أدّى محافظة مش عنوان، ونفهم كتابتها بأي شكل */
+  var GOV_MAP = [
+    ["القاهرة", ["القاهرة", "القاهره", "كايرو", "cairo", "القاهرة الجديدة", "القاهره الجديده"]],
+    ["الجيزة", ["الجيزة", "الجيزه", "جيزه", "6 اكتوبر", "الشيخ زايد", "حدايق الاهرام"]],
+    ["الإسكندرية", ["الاسكندرية", "الاسكندريه", "اسكندرية", "اسكندريه", "اسكندريه", "alex"]],
+    ["الدقهلية", ["الدقهلية", "الدقهليه", "المنصورة", "المنصوره"]],
+    ["الشرقية", ["الشرقية", "الشرقيه", "الزقازيق", "بلبيس"]],
+    ["القليوبية", ["القليوبية", "القليوبيه", "بنها", "شبرا الخيمة", "شبرا الخيمه"]],
+    ["المنوفية", ["المنوفية", "المنوفيه", "شبين الكوم", "منوف"]],
+    ["الغربية", ["الغربية", "الغربيه", "طنطا", "المحلة", "المحله"]],
+    ["كفر الشيخ", ["كفر الشيخ", "كفرالشيخ", "دسوق"]],
+    ["البحيرة", ["البحيرة", "البحيره", "دمنهور", "كفر الدوار"]],
+    ["دمياط", ["دمياط", "راس البر"]],
+    ["بورسعيد", ["بورسعيد", "بور سعيد"]],
+    ["الإسماعيلية", ["الاسماعيلية", "الاسماعيليه", "اسماعيلية", "الاسماعليه"]],
+    ["السويس", ["السويس"]],
+    ["شمال سيناء", ["شمال سيناء", "شمال سينا", "العريش"]],
+    ["جنوب سيناء", ["جنوب سيناء", "جنوب سينا", "شرم الشيخ", "دهب"]],
+    ["الفيوم", ["الفيوم", "فيوم"]],
+    ["بني سويف", ["بني سويف", "بنى سويف", "بني سويف"]],
+    ["المنيا", ["المنيا", "ملوي"]],
+    ["أسيوط", ["اسيوط", "أسيوط", "اسوان"]],
+    ["سوهاج", ["سوهاج", "جرجا"]],
+    ["قنا", ["قنا"]],
+    ["الأقصر", ["الاقصر", "الأقصر", "الاقصر"]],
+    ["أسوان", ["اسوان", "أسوان"]],
+    ["البحر الأحمر", ["البحر الاحمر", "البحر الأحمر", "الغردقة", "الغردقه"]],
+    ["الوادي الجديد", ["الوادي الجديد", "الوادى الجديد", "الخارجة"]],
+    ["مطروح", ["مطروح", "مرسى مطروح", "مرسي مطروح", "سيوة"]]
+  ];
+  var GOV_ALIASES = (function () {
+    var out = [];
+    GOV_MAP.forEach(function (pair) {
+      pair[1].forEach(function (a) { out.push([norm(a), pair[0]]); });
+    });
+    return out;
+  })();
+
+  function lev(a, b) {
+    if (a === b) return 0;
+    var m = a.length, n = b.length;
+    if (!m || !n) return m || n;
+    var prev = [], cur = [], i, j;
+    for (j = 0; j <= n; j++) prev[j] = j;
+    for (i = 1; i <= m; i++) {
+      cur[0] = i;
+      for (j = 1; j <= n; j++) {
+        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      }
+      prev = cur.slice();
+    }
+    return prev[n];
+  }
+
+  /* بيرجع {gov, rest} لو النص فيه محافظة، وإلا null */
+  function matchGovernorate(txt) {
+    var t = norm(txt);
+    if (!t) return null;
+    for (var i = 0; i < GOV_ALIASES.length; i++) {
+      var alias = GOV_ALIASES[i][0], gov = GOV_ALIASES[i][1];
+      var at = (" " + t + " ").indexOf(" " + alias + " ");
+      if (at !== -1) {
+        var rest = (" " + t + " ").replace(" " + alias + " ", " ");
+        return { gov: gov, rest: rest.replace(/\s+/g, " ").trim() };
+      }
+    }
+    /* كتابة غلط: بنقارن كلمة بكلمة مع أقرب محافظة */
+    var toks = t.split(" ");
+    for (var k = 0; k < toks.length; k++) {
+      var w = toks[k];
+      if (w.length < 5) continue;
+      for (var j = 0; j < GOV_ALIASES.length; j++) {
+        var al = GOV_ALIASES[j][0];
+        if (al.indexOf(" ") !== -1 || Math.abs(al.length - w.length) > 2) continue;
+        if (lev(w, al) <= 1) {
+          var rest2 = toks.slice(0, k).concat(toks.slice(k + 1)).join(" ");
+          return { gov: GOV_ALIASES[j][1], rest: rest2 };
+        }
+      }
+    }
+    return null;
+  }
 
   function isGovernorateOnly(txt) {
-    var t = norm(txt);
-    if (!t || t.split(" ").length > 3) return false;
-    if (/\d/.test(t)) return false;
-    return has(t, GOVS);
+    var raw = String(txt || "").trim();
+    if (!raw || raw.split(" ").length > 3) return false;
+    if (/\d/.test(raw)) return false;
+    var m = matchGovernorate(raw);
+    return !!(m && !m.rest);
   }
 
   /* كل الحقول المطلوبة موجودة وصحيحة؟ بيرجع اسم أول حقل ناقص أو "" */
@@ -1220,6 +1300,7 @@
         ORDER.fixing = false;
         return confirmNow();
       }
+      if (field === "address" && ORDER.data.address && ORDER.data.address.length >= 6) return confirmNow();
       ORDER.step = field;
       return { text: ot(lang, field), chips: field === "qty" ? ["1", "2", "3"] : [] };
     }
@@ -1279,6 +1360,18 @@
 
     if (ORDER.step === "gov") {
       var gv = String(text || "").trim().replace(/\s+/g, " ");
+      var gm = matchGovernorate(gv);
+      if (gm) {
+        ORDER.data.gov = gm.gov;
+        /* لو كتب المحافظة والعنوان مع بعض، بنفصلهم */
+        if (gm.rest && (gm.rest.split(" ").length >= 2 || /\d/.test(gm.rest))) {
+          ORDER.data.address = gm.rest;
+          return confirmNow();
+        }
+        return next("address");
+      }
+      /* مش محافظة، وشكله عنوان: المحافظة الأول */
+      if (/\d/.test(gv) || gv.split(" ").length >= 3) return { text: ot(lang, "govFirst"), chips: [] };
       if (gv.length < 2) return { text: ot(lang, "gov"), chips: [] };
       ORDER.data.gov = gv;
       return next("address");
@@ -1288,8 +1381,17 @@
       var ad = String(text || "").trim().replace(/\s+/g, " ");
       /* محافظة لوحدها مش عنوان: بنسجلها كمحافظة ونطلب العنوان بالتفصيل */
       if (isGovernorateOnly(ad)) {
-        if (!ORDER.data.gov) ORDER.data.gov = ad;
+        if (!ORDER.data.gov) {
+          var onlyGov = matchGovernorate(ad);
+          ORDER.data.gov = onlyGov ? onlyGov.gov : ad;
+        }
         return { text: ot(lang, "addressAgain"), chips: [] };
+      }
+      /* «الشرقية نابورب»: المحافظة معاها كلمة مش عنوان — نسجل المحافظة ونطلب العنوان */
+      var am = matchGovernorate(ad);
+      if (am && !ORDER.data.gov) ORDER.data.gov = am.gov;
+      if (am && am.rest && am.rest.split(" ").length < 2 && !/\d/.test(am.rest)) {
+        return { text: ot(lang, "address"), chips: [] };
       }
       if (ad.length < 6 || ad.split(" ").length < 2) return { text: ot(lang, "address"), chips: [] };
       ORDER.data.address = ad;

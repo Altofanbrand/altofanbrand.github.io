@@ -37,8 +37,8 @@ const parts = [
   varBlock('CARD_ALIASES'), varBlock('WALLET_ALIASES'),
   src.slice(src.indexOf('var QTY_MAP'), src.indexOf('})();', src.indexOf('var QTY_MAP')) + 5),
   fn('norm'), fn('words'), fn('has'), fn('quantities'), fn('orderPickProduct'),
-  fn('orderPhone'), fn('orderYes'), fn('orderNo'), fn('orderFixChips'), fn('isGovernorateOnly'), fn('orderMissing'), fn('orderClaim'),
-  src.slice(src.indexOf('var GOVS'), src.indexOf(']);', src.indexOf('var GOVS'))+3),
+  fn('orderPhone'), fn('orderYes'), fn('orderNo'), fn('orderFixChips'), fn('orderMissing'), fn('orderClaim'), fn('lev'), fn('matchGovernorate'), fn('isGovernorateOnly'),
+  src.slice(src.indexOf('var GOV_MAP'), src.indexOf('})();', src.indexOf('var GOV_ALIASES'))+5),
   src.slice(src.indexOf('var CLAIM_RE'), src.indexOf('function orderClaim')),
   src.slice(src.indexOf('var ORDER_TXT = {'), src.indexOf('\n  };', src.indexOf('var ORDER_TXT = {')) + 4),
   fn('ot'), fn('orderReset'), fn('orderSummary'), fn('orderQty'), fn('orderFlow'), fn('deLoop')
@@ -62,7 +62,7 @@ function pageProduct(){return currentPageProduct==='card'?P_CARD:(currentPagePro
 `;
 
 const api = new Function(stubs + parts.join('\n') + `
-  return {orderPhone,orderYes,orderNo,orderQty,orderFlow,orderSummary,orderReset,deLoop,ORDER,P_WALLET,P_CARD,SHOP,startAt,pageProduct,isGovernorateOnly,orderMissing,orderClaim};
+  return {orderPhone,orderYes,orderNo,orderQty,orderFlow,orderSummary,orderReset,deLoop,ORDER,P_WALLET,P_CARD,SHOP,startAt,pageProduct,isGovernorateOnly,orderMissing,orderClaim,matchGovernorate};
   function startAt(step, data) {
     ORDER.active = true; ORDER.step = step; ORDER.fixing = false;
     ORDER.data = data || {product:P_WALLET, qty:0, name:'', phone:'', gov:'', address:''};
@@ -191,6 +191,8 @@ api.orderReset();
 api.startAt('address', { product: api.P_CARD, qty: 1, name: 'هدى', phone: '01012345678', gov: '', address: '' });
 let rr2 = api.orderFlow('الشرقية نابورب', 'ar');
 t('«الشرقية نابورب» مش عنوان', api.ORDER.step === 'address' && !rr2.submit, api.ORDER.step);
+t('المحافظة اتسجلت من غير اختراع', api.ORDER.data.gov === 'الشرقية', api.ORDER.data.gov);
+t('العنوان ما اتكتبش', !api.ORDER.data.address, api.ORDER.data.address);
 t('مفيش ملخص طلب', !/أبعتهالك|الاسم:|الموبايل:/.test(rr2.text || ''), rr2.text);
 
 console.log('== ١٦) مستحيل يتأكد الطلب وفي حقل ناقص ==');
@@ -207,6 +209,40 @@ t('كشف «طلبك اتسجل»', api.orderClaim('تم، طلبك اتسجل. 
 t('كشف جمع بيانات التوصيل', api.orderClaim('ابعتلي اسمك بالكامل ورقم الموبايل والعنوان بالتفصيل') === true);
 t('رد عادي مش ادعاء', api.orderClaim('المحفظة 380 جنيه والشحن 40، يعني 420. تحب أطلبها لك؟') === false);
 t('رد عن الضمان مش ادعاء', api.orderClaim('الضمان 6 شهور والاستبدال خلال 10 أيام من الاستلام.') === false);
+
+
+console.log('== ١٨) المحافظة الأول وبعدها العنوان ==');
+api.currentPageProduct = 'card';
+api.orderReset();
+api.startAt('gov', { product: api.P_CARD, qty: 1, name: 'هدى', phone: '01012345678', gov: '', address: '' });
+let g1 = api.orderFlow('الشرقيه', 'ar');
+t('«الشرقيه» اتقبلت كمحافظة الشرقية', api.ORDER.data.gov === 'الشرقية', api.ORDER.data.gov);
+t('سأل العنوان بعدها', api.ORDER.step === 'address' && /العنوان بالتفصيل/.test(g1.text), g1.text);
+t('مفيش تأكيد لسه', !/أبعتهالك/.test(g1.text || ''));
+
+console.log('== ١٩) محافظة وعنوان في رسالة واحدة ==');
+api.orderReset();
+api.startAt('gov', { product: api.P_CARD, qty: 1, name: 'هدى', phone: '01012345678', gov: '', address: '' });
+let g2 = api.orderFlow('الشرقية، شارع الجيش 12 أمام مسجد النور', 'ar');
+t('المحافظة اتفصلت صح', api.ORDER.data.gov === 'الشرقية', api.ORDER.data.gov);
+t('العنوان اتفصل صح', /شارع الجيش 12/.test(api.ORDER.data.address || ''), api.ORDER.data.address);
+t('وصل للتأكيد على طول', api.ORDER.step === 'confirm', api.ORDER.step);
+
+console.log('== ٢٠) عنوان من غير محافظة ==');
+api.orderReset();
+api.startAt('gov', { product: api.P_CARD, qty: 1, name: 'هدى', phone: '01012345678', gov: '', address: '' });
+let g3 = api.orderFlow('شارع الجيش 12 أمام مسجد النور', 'ar');
+t('طلب المحافظة الأول', api.ORDER.step === 'gov', api.ORDER.step);
+t('وقالها صريح', /محافظة/.test(g3.text || ''), g3.text);
+t('ما اتسجلتش محافظة غلط', !api.ORDER.data.gov, api.ORDER.data.gov);
+
+console.log('== ٢١) كتابة المحافظة بشكل عامي أو فيه غلطة ==');
+[['اسكندريه', 'الإسكندرية'], ['القاهره', 'القاهرة'], ['الجيزه', 'الجيزة'], ['الاسكندريه', 'الإسكندرية'],
+ ['الشرقيه', 'الشرقية'], ['اسكندرية', 'الإسكندرية'], ['القليوبيه', 'القليوبية'], ['اسيوط', 'أسيوط']].forEach(function (pair) {
+  var m = api.matchGovernorate(pair[0]);
+  t('«' + pair[0] + '» = ' + pair[1], !!m && m.gov === pair[1], m ? m.gov : 'null');
+});
+t('مدينة مش محافظة مش بتتلخبط', api.matchGovernorate('شارع الجيش') === null, JSON.stringify(api.matchGovernorate('شارع الجيش')));
 
 console.log('\n' + (fail ? ('FAILED ' + fail + ' of ' + (pass + fail)) : ('ALL PASS ' + pass + ' checks')));
 if (fail) { console.log('\nاللي فشل:'); failures.forEach((f) => console.log('  - ' + f)); }
